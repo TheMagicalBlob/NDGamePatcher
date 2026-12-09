@@ -36,6 +36,7 @@
 #define _SHELLCORE_AUTHID 0x4800000000010003L
 #define PAYLOAD_NAME "dmenu_payload.bin"
 
+#define tostring(x) #x
 
 
 
@@ -44,10 +45,10 @@
 //#
 
 // Do some basic extra debugging processes, as well as prints
-// #define DEBUG
+#define DEBUG
 
 // Run whatever debug/test code is present, rather than the main payload code
-// #define TESTS
+#define TESTS
 
 // 0: Disabled
 // 1: Basic
@@ -59,7 +60,7 @@
 #define LOGFILE
 
 // // If undefined, ps5-side notification functions will be stripped
-// #define NOTIFY
+#define NOTIFY
 
 
 

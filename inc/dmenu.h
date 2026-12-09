@@ -335,9 +335,6 @@ typedef struct dmenu_menu_group_s // x >= 0x328
 DMENU_sType_t DMENU_GetBaseType(void * item);
 const char * DMENU_GetTypeAsString(DMENU_Type_t type);
 
-void DMENU_DumpSupportInfo();
-void DMENU_RunReversingChecks();
-void forFuckSake();
 
 dmenu_item_t * find_item(const char * item_name, dmenu_menu_t * start_menu, char recurse);
 dmenu_menu_t * find_menu(const char * menu_name, dmenu_menu_t * start_menu, char recurse);

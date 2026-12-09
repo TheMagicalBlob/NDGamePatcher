@@ -1,14 +1,17 @@
+
 //#
 //## DMenu-related .elf Addresses, as well as some miscellaneous functions
 //# (assumes a base address of 0x400000)
-
-// typedef struct ndgame NdGame_t;
 
 extern NdGame_t * game;
 
 struct DMENU_types_t;
 struct dmenu_menu_group_t;
 typedef void * DMENU_Type_t;
+
+void DMENU_RunReversingChecks();
+void DumpMiscComponentInfo();
+void DumpSupportTable();
 
 
 
@@ -31,10 +34,7 @@ typedef struct suppport_table_s
 
 
 
-
-
-
-#if 0
+#if 1
 //#
 //## DEBUG support table(s)
 //#

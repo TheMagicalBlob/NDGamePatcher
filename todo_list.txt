@@ -1,10 +1,7 @@
-X. Finish standardizing variable and function names (stop with the snake_case, use PascalCase)
+X. Finish standardizing variable and function names (stop with the snake_case for project functions, use PascalCase)
 
 
 X. Relpace all the old error handling messages with the macros for consistency, and make sure to strip any redundant "ERROR: " prefixes remaining in the messages
-
-
-X. Figure out sighandler stuff enough to improve basic per-function assertion handling. Current handling does not list reason for stops.
 
 
 X. Implement the various dmenu item creation functions from the exectuable (I may take liberties)
@@ -17,6 +14,9 @@ X. Find an easy of way adding custom functions needed for new menu options to th
 
 
 X. Re-implement invoke function in-payload to avoid needing prepatched executables
+
+
+X. Figure out sighandler stuff enough to improve basic per-function assertion handling. Current handling does not list reason for stops.
 
 
 X. Figure out what's up with that crash we get when sending sigstop after proc_call

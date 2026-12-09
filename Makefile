@@ -16,12 +16,12 @@ all: $(ELF)
 asm: $(DBG)
 
 
-$(DBG): main.c assertion.c memory.c proc.c dmenu.c
+$(DBG): main.c assertion.c memory.c proc.c dmenu.c support_dumper.c
 	$(info Outputting compiled source only)
 	$(CC) -S $@ $^
 
 
-$(ELF): main.c assertion.c memory.c proc.c dmenu.c
+$(ELF): main.c assertion.c memory.c proc.c dmenu.c support_dumper.c
 	$(info Removing and rebuilding $@)
 	rm -f $(ELF)
 	$(CC) $(CFLAGS) -o $@ $(realpath $^)

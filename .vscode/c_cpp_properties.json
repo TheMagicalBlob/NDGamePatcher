@@ -4,7 +4,7 @@
             "name": "Linux",
             "includePath": [
                 "${workspaceFolder}/inc",
-                "../../sdk/ps5-payload-sdk-0.38/target/include"
+                "../../sdk/ps5-payload-sdk/target/include"
             ],
             "defines": [],
             "cStandard": "c17",

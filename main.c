@@ -94,7 +94,7 @@ int echo(const char * string, ...) {
     char msg[kLogOutBufferSize];
     int len = vsnprintf(msg, sizeof(msg) - 2, string, list);
 
-#ifndef DEBUG
+#ifndef TESTS
     klog_printf("%s\n", (char *) msg);
 #else
     pid_t pid = 0;
@@ -626,7 +626,7 @@ void cleanup(int exit_code)
 //### Testing shit
 static void debug_misc()
 {
-    forFuckSake();
+    DumpSupportTable();
 }
 #endif
 
@@ -654,23 +654,16 @@ void assertionHandler(int signal, siginfo_t * info, void * vcontext)
 }
 
 
-int main()
-{
-    //#
-    //## Payload INIT
-    //#
-    
-    // Set process name
-    syscall(SYS_thr_set_name, -1, PAYLOAD_NAME);
+int main() {
+    syscall(SYS_thr_set_name, -1, PAYLOAD_NAME); // Set process name
 
     echo("\n"
         "====================================\n"
-        "| %s Entry.\n"
+        "| "PAYLOAD_NAME" Entry.\n"
         "| Built: %s W/ C %ld\n"
         "| From: %s\n"
         "====================================\n",
         
-        PAYLOAD_NAME,
         __DATE__, __STDC_VERSION__,
         __FILE__
     );
@@ -718,7 +711,7 @@ int main()
 
     // Set some handlers for cleanup shit so I can stop rebooting the game every time the payload is killed
     struct sigaction handler;
-    bzero(&handler, sizeof(struct sigaction));
+    memset(&handler, 0, sizeof(struct sigaction));
 
     handler.__sigaction_u.__sa_sigaction = assertionHandler;
     handler.sa_flags = SA_SIGINFO;
