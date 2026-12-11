@@ -10,13 +10,13 @@ typedef void * DMENU_Type_t;
 
 
 // Simplified dmenu type enum boiling it down to structurally different items
-typedef enum DMENU_SimplifiedType : char
+typedef enum DMENU_SimpleType : char
 {
-    stype_menu_group,    // The base instance containing all submenus
-    stype_menu,         // the menus themselves
-    stype_itemsubmenu,  // The items that load submenus
-    stype_item,         // anything else
-    stype_separatorline // The separator lines used for spacing/formatting
+    DMENU_sType_MenuGroup,   // The base instance containing all submenus
+    DMENU_sType_Menu,         // the menus themselves
+    DMENU_sType_ItemSubmenu,  // The items that load submenus
+    DMENU_sType_Item,         // anything else
+    DMENU_sType_SeparatorLine // The separator lines used for spacing/formatting
 
 } DMENU_sType_t;
 
@@ -26,9 +26,9 @@ typedef enum DMENU_SimplifiedType : char
 // Indexing for the game's existing debug menus
 typedef enum DMENU_menu_index_e : char
 {
-   menu_index_dev,      // Dev Menu
-   menu_index_quick,    // Quick Menu
-   menu_index_favorites // Favorites Menu
+   DMENU_Index_Dev,      // Dev Menu
+   DMENU_Index_Quick,    // Quick Menu
+   DMENU_Index_Favorites // Favorites Menu
 
 } DMENU_MenuGroupIndex_t;
 
@@ -37,18 +37,18 @@ typedef enum DMENU_menu_index_e : char
 
 typedef enum DMENU_item_eh_type_e : unsigned
 {
-    DMENU_HandlerType_INVALID = __INT_MAX__,
-    DMENU_HandlerType_ItemSubmenu = 0,
-    DMENU_HandlerType_FloatItem,
-    DMENU_HandlerType_DecimalItem,
-    DMENU_HandlerType_ToggleItem,
-    DMENU_HandlerType_StringListItem,
-    DMENU_HandlerType_ExecItem,
-    DMENU_HandlerType_UserItem,
-    DMENU_HandlerType_StringItem,
-    DMENU_HandlerType_UnknownItem_8,
-    DMENU_HandlerType_SeparatorItem,
-    DMENU_HandlerType_ActorViewer
+    DMENU_EventHandlerType_INVALID = __INT_MAX__,
+    DMENU_EventHandlerType_ItemSubmenu = 0,
+    DMENU_EventHandlerType_FloatItem,
+    DMENU_EventHandlerType_DecimalItem,
+    DMENU_EventHandlerType_ToggleItem,
+    DMENU_EventHandlerType_StringListItem,
+    DMENU_EventHandlerType_ExecItem,
+    DMENU_EventHandlerType_UserItem,
+    DMENU_EventHandlerType_StringItem,
+    DMENU_EventHandlerType_UnknownItem_8,
+    DMENU_EventHandlerType_SeparatorItem,
+    DMENU_EventHandlerType_ActorViewer
 
 } DMENU_item_eh_type_t;
 
@@ -197,7 +197,7 @@ typedef struct dmenu_item_s
     char Unmapped3[0x4];
     int _SelectionIndex;
     unsigned int _ItemCount; //!
-    DMENU_item_eh_type_t EventHandlerTypeID; // unsure
+    DMENU_item_eh_type_t EventEventHandlerTypeID; // unsure
     void * EventHandler;
     unsigned long ReturnBuffer;
     unsigned long Unmapped4;

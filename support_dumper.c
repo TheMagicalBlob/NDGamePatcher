@@ -243,7 +243,7 @@ void DumpMiscComponentInfo() {
             
 
             // Handle ItemSubmenu components
-            if (DMENU_GetBaseType(pItem) == stype_itemsubmenu)
+            if (DMENU_GetBaseType(pItem) == DMENU_sType_ItemSubmenu)
             {
                 pItem = (dmenu_item_t *) item.ReturnBuffer;
 
@@ -368,6 +368,8 @@ typedef enum ScannerNameSIDs : unsigned long
     Play_next_task                = 0xEF8210605F73C499,
 } NameSID_t;
 
+extern const char * DMENU_GetTypeAsString(DMENU_Type_t type);
+
 // DMENU_RunReversingChecks-specific function
 static void PrintSupportTable(supportTableScanner_t Scanner[], size_t ScannerCount)
 {
@@ -375,8 +377,13 @@ static void PrintSupportTable(supportTableScanner_t Scanner[], size_t ScannerCou
     kprintf("{\n"); for (unsigned i = 0; i < ScannerCount; i++)
     {
         kprintf("    DMENU_Types_%s = (DMENU_Type_t) 0x%llX,\n", Scanner[i].dType, Scanner[i].Type);
-        // TempTransform(Scanner[i].ComponentName);
-        // kprintf("{ %s, \"%s\", &game->Types.DMENU_Types_%s },\n", Scanner[i].ComponentName, Scanner[i].dType, Scanner[i].dType);
+    }
+    kprintf("}\n");
+
+    //## Event Handlers
+    kprintf("{\n"); for (unsigned i = 0; i < ScannerCount; i++)
+    {
+        kprintf("    DMENU_EventHandlers_%s = (void *) 0x%llX,\n", Scanner[i].dType, Scanner[i].EventHandler);
     }
     kprintf("}\n");
 }
@@ -390,7 +397,7 @@ static char GuessItemTypeFromCommonName(DMENU_Type_t Type, const char * ItemName
 
     } typeCheck_t;
 
-    typeCheck_t TypeChecks[] =
+    typeCheck_t TypeChecks[DMENU_ComponentTypeCount] =
     {
         { Draw_World_Axes, "ToggleItem", &game->Types.DMENU_Types_ToggleItem },
         { Separator, "SeparatorItem", &game->Types.DMENU_Types_SeparatorItem },
@@ -415,24 +422,30 @@ static char GuessItemTypeFromCommonName(DMENU_Type_t Type, const char * ItemName
         { Re_play_last_selected_task_10, "TaskHistoryItem", &game->Types.DMENU_Types_TaskHistoryItem },
     };
 
-    size_t count = sizeof(TypeChecks) / sizeof(typeCheck_t);
-    
-    
-    static char * DuplicateAvoidance;
-    if (DuplicateAvoidance == 0)
+    static size_t amountFound = 0;
+    static char DuplicateAvoidance[DMENU_ComponentTypeCount]; // Bools for keeping track of which types have already been discovered
+
+    if (amountFound >= DMENU_ComponentTypeCount)
     {
-        DuplicateAvoidance = (char *) malloc(count + 1);
-        memset(DuplicateAvoidance, 0, count + 1);
+        #if VERBOSITY > 1
+        echo("All DMENU::Component subtypes have been discovered already, returning kill value for scanner loop");    
+        #endif
+        return -1;
     }
 
+
     SID NameSID = encode_sid(ItemName);
-    for(int i = 0; i < count; i++)
+    for(int i = 0; i < DMENU_ComponentTypeCount; i++)
     {
         if (NameSID == TypeChecks[i].SID && DuplicateAvoidance[i] == 0)
         {
             strncpy(dType, TypeChecks[i].dType, 0x40);
             *TypeChecks[i].Type = Type;
             DuplicateAvoidance[i] = 1;
+            ++amountFound;
+            #if VERBOSITY > 1
+            echo("Discovered DMENU::Component subtype %s (0x%llX)", TypeChecks[i].dType, Type);    
+            #endif
             return 0;
         }
     }
@@ -547,19 +560,28 @@ void DumpSupportTable()
     //#
     //## Main Scanner Loop
     //#
+#if VERBOSITY > 0
     echo("Scanner loop START");
+#endif
+    int progTrack = 0;
     while(pItem != null)
     {
         //## Read item vPtr/type, skipping it and it's parent menu if it's invalid
         type = (DMENU_Type_t) read_ulong(pItem);
         __errg(type == (void *) -1, _contScannerLoop, "Item @ 0x%llX; Either failed to read item's vptr, or the item was invalid (check errno). Skipping item and it's menu", pItem);
-        __errg(type == (void *) 0, _contScannerLoop, "Item @ 0x%llX; Item vPtr/type was null. Skipping item and it's menu", pItem);
+        __errg(type == (void *)  0, _contScannerLoop, "Item @ 0x%llX; Item vPtr/type was null. Skipping item and it's menu", pItem);
+        progTrack++;
 
+        #if VERBOSITY > 0
+        if (progTrack && progTrack % 500 == 0) {
+            echo("%d/%d types found after %d items...", currTypeCount, DMENU_ComponentTypeCount, progTrack);
+        }
+        #endif
 
         //#
         //## Check current type, saving it if it's not already been found
         //#
-        newItem = (char) 0;
+        newItem = 0;
         pCurrComponent = nullptr;
 
         ret = (long) read_ulong((unsigned long *) &((dmenu_item_t *) pItem)->pItemText);
@@ -571,6 +593,11 @@ void DumpSupportTable()
 
 
         newItem = GuessItemTypeFromCommonName(type, ComponentName, dtype);
+        if (newItem == -1)
+        {   // Break if all DMENU::Component subtypes have been found
+            break;
+        }
+
         
         if (!newItem) {
             for (int i = 0; i < currTypeCount; i++) {
@@ -611,7 +638,7 @@ void DumpSupportTable()
 
             if (newItem && pCurrComponent != nullptr)
             {
-                pCurrComponent->EventHandler = menu.Callback;
+                pCurrComponent->EventHandler = nullptr;
                 if (TaskMenuDepth == -1 && !strncmp(pCurrComponent->ComponentName, "Play Task", sizeof("Play Task")))
                 {
                     TaskMenuDepth = depth;
@@ -636,7 +663,7 @@ void DumpSupportTable()
             
 
             // Handle ItemSubmenu components
-            if (DMENU_GetBaseType(type) == stype_itemsubmenu)
+            if (DMENU_GetBaseType(type) == DMENU_sType_ItemSubmenu)
             {
                 pItem = (dmenu_item_t *) item.ReturnBuffer;
 
@@ -661,7 +688,6 @@ void DumpSupportTable()
             nextIsMenu = 0;
         }
     }
-    echo("Scanner loop END");
     #undef maxComponentCount
 
 
@@ -671,49 +697,26 @@ void DumpSupportTable()
     //#
     //## Print scanned contents
     //#
-
-    //## Make sure there's anything to print in the first place
-    if (currTypeCount == (unsigned) 0)
-    {
-        echo("\n# Scan finished; nothing found to print, somehow.");
-        return;
+    if (currTypeCount != DMENU_ComponentTypeCount) {
+        echo("\n Scan finished, but %d types are left undiscovered. Printing incomplete support table", DMENU_ComponentTypeCount - currTypeCount);
     }
-    echo("\n# Scan finished. Printing scanned contents.");
-
-
-    //## Print known and/or unknown types
-    if (currTypeCount > (unsigned) 0)
-    {
-        echo(
-            "\n\n"
-            "============================================\n"
-            "#\n"
-            "## Printing %d Known &/or Unknown Types\n"
-            "#\n"
-            "============================================\n",
-
-            
-            currTypeCount
-        );
-
-        //## Print unknown types, if there are any
-        if (currTypeCount > (unsigned) 0)
-        {
-            echo("Printing %d unknown types...", currTypeCount);
-            PrintSupportTable(components, currTypeCount);
-        }
-    }
-    else {
-
-        echo(
-            "\n#\n"            
-            "## No types to print!!! (How did this happen?)\n"
-            "#\n"            
-        );
+    else{
+        echo("\n# Scan finished. Printing support table.");
     }
 
+    echo(
+        "=====================================\n"
+        "#                                   #\n"
+        "## Printing %d/%d Discovered Types ##\n"
+        "#                                   #\n"
+        "=====================================\n",
+        
+        currTypeCount, DMENU_ComponentTypeCount
+    );
 
-    echo("Finished Support Info");
+    PrintSupportTable(components, currTypeCount);
+
+    echo("Support table dump finsished\n");
 }
 
 

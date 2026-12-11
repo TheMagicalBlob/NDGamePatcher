@@ -3,27 +3,26 @@
 #include "inc/memory.h"
 #include "inc/proc.h"
 
-
 extern NdGame_t * game;
 
 
 
 
-// Read the vPtr at the start of the provided item, and return the simple type of the option to simplify type checks (i.e. checking for stype_item rather than 14 different types)
+// Read the vPtr at the start of the provided item, and return the simple type of the option to simplify type checks (i.e. checking for DMENU_sType_Item rather than 14 different types)
 DMENU_sType_t DMENU_GetBaseType(DMENU_Type_t Type)
 {
     if (Type == game->Types.DMENU_Types_MenuGroup)
-        return stype_menu_group;
+        return DMENU_sType_MenuGroup;
     
     if (Type == game->Types.DMENU_Types_Menu ||
         Type == game->Types.DMENU_Types_DynMenu ||
         Type == game->Types.DMENU_Types_WeaponUpgradesMenu)
-        return stype_menu;
+        return DMENU_sType_Menu;
 
     if (Type == game->Types.DMENU_Types_ItemSubmenu ||
         Type == game->Types.DMENU_Types_TaskItemSubmenu ||
         Type == game->Types.DMENU_Types_SubnodeTaskItemSubmenu)
-        return stype_itemsubmenu;
+        return DMENU_sType_ItemSubmenu;
 
     if (Type == game->Types.DMENU_Types_BaseComponent ||
         Type == game->Types.DMENU_Types_SeparatorItem ||
@@ -39,7 +38,7 @@ DMENU_sType_t DMENU_GetBaseType(DMENU_Type_t Type)
         Type == game->Types.DMENU_Types_TimerItem ||
         Type == game->Types.DMENU_Types_CheckpointItem ||
         Type == game->Types.DMENU_Types_FloatItem)
-        return stype_item;
+        return DMENU_sType_Item;
 
 
     return -1;
@@ -59,9 +58,7 @@ const char * DMENU_GetTypeAsString(DMENU_Type_t type)
     memset(return_string, 0, sizeof(return_string));
     strncpy(return_string, "unknown_type", strlen("unknown_type"));
     
-    int count;
-
-    const char * names[] = 
+    const char * names[DMENU_ComponentTypeCount] = 
     {
         "MenuGroup",
         "Menu",
@@ -86,7 +83,7 @@ const char * DMENU_GetTypeAsString(DMENU_Type_t type)
         "FloatItem"
     };
 
-    const DMENU_Type_t types[] =
+    const DMENU_Type_t types[DMENU_ComponentTypeCount] =
     {
         game->Types.DMENU_Types_MenuGroup,
         game->Types.DMENU_Types_Menu,
@@ -111,8 +108,7 @@ const char * DMENU_GetTypeAsString(DMENU_Type_t type)
         game->Types.DMENU_Types_FloatItem
     };
     
-    count = sizeof(types) / 8;
-    for(int i = 0; i < count; i++)
+    for(int i = 0; i < DMENU_ComponentTypeCount; i++)
     {
         if (type != types[i])
         {
@@ -280,7 +276,7 @@ static void * DMENU_FindComponent(const char * expected_component_name, dmenu_me
         }
         // Item
         else {
-            if (base_type == stype_itemsubmenu && recurse > 0)
+            if (base_type == DMENU_sType_ItemSubmenu && recurse > 0)
             {
                 // Item Submenu
                 pItem = (void *) read_ulong((unsigned long *) &((dmenu_item_t *) pItem)->ReturnBuffer);
@@ -341,7 +337,7 @@ static void * DMENU_FindComponent(const char * expected_component_name, dmenu_me
 // >=2 == Favorites Menu
 dmenu_item_t * find_item(const char * item_name, dmenu_menu_t * start_menu, char recurse)
 {
-    return DMENU_FindComponent(item_name, start_menu, stype_item, recurse);
+    return DMENU_FindComponent(item_name, start_menu, DMENU_sType_Item, recurse);
 }
 
 
@@ -354,7 +350,7 @@ dmenu_item_t * find_item(const char * item_name, dmenu_menu_t * start_menu, char
 // >=2 == Favorites Menu
 dmenu_menu_t * find_menu(const char * menu_name, dmenu_menu_t * start_menu, char recurse)
 {
-    return DMENU_FindComponent(menu_name, start_menu, stype_item, recurse);
+    return DMENU_FindComponent(menu_name, start_menu, DMENU_sType_Item, recurse);
 }
 
 
@@ -367,7 +363,7 @@ dmenu_menu_t * find_menu(const char * menu_name, dmenu_menu_t * start_menu, char
 // >=2 == Favorites Menu
 dmenu_item_t * find_submenu(const char * submenu_name, dmenu_menu_t * start_menu, char recurse)
 {
-    return DMENU_FindComponent(submenu_name, start_menu, stype_item, recurse);
+    return DMENU_FindComponent(submenu_name, start_menu, DMENU_sType_Item, recurse);
 }
 
 
@@ -685,7 +681,7 @@ void DMENU_RunReversingChecks()
 
 
             // Handle ItemSubmenu components
-            if (DMENU_GetBaseType(pItem) == stype_itemsubmenu)
+            if (DMENU_GetBaseType(pItem) == DMENU_sType_ItemSubmenu)
             {
                 pItem = (dmenu_item_t *) item.ReturnBuffer;
 
@@ -909,7 +905,7 @@ static int CreateItemSubmenuComponent(dmenu_item_t * pComponent, const char * It
 
 
     // Event Handler type
-    ret |= write_uint((unsigned *) &pComponent->EventHandlerTypeID, (unsigned) DMENU_HandlerType_ItemSubmenu);
+    ret |= write_uint((unsigned *) &pComponent->EventEventHandlerTypeID, (unsigned) DMENU_EventHandlerType_ItemSubmenu);
     
     // Event Handler
     ret |= write_ulong((unsigned long *) &pComponent->EventHandler, (unsigned long) ItemEventHandler);
@@ -934,7 +930,7 @@ static int CreateItemSubmenuComponent(dmenu_item_t * pComponent, const char * It
 
 // Initialize the provided dmenu_item_t (pComponent), setting basic dmenu_component_t structure properties and important item info
 // (Type, event handler)
-static int CreateGeneralComponent(dmenu_item_t * pComponent, const char * ItemName, void * ItemVariable, DMENU_Type_t ItemType, DMENU_item_eh_type_t EventHandlerType, void * EventHandler)
+static int CreateGeneralComponent(dmenu_item_t * pComponent, const char * ItemName, void * ItemVariable, DMENU_Type_t ItemType, DMENU_item_eh_type_t EventEventHandlerType, void * EventHandler)
 {
     // Create component base
     int ret = CreateBaseComponent(pComponent, ItemName);
@@ -950,7 +946,7 @@ static int CreateGeneralComponent(dmenu_item_t * pComponent, const char * ItemNa
     // Item Class/Type (vTable pointer)
     ret += write_ulong((unsigned long *) &pComponent->vPtr, (unsigned long) ItemType);
     // Event Handler type
-    ret += write_uint((unsigned *) &pComponent->EventHandlerTypeID, (unsigned) EventHandlerType);
+    ret += write_uint((unsigned *) &pComponent->EventEventHandlerTypeID, (unsigned) EventEventHandlerType);
     // Event Handler
     ret += write_ulong((unsigned long *) &pComponent->EventHandler, (unsigned long) EventHandler);
     // Item Variable
@@ -996,7 +992,7 @@ int DMENU_CreateToggleItem(dmenu_item_t * pItem, const char * ItemName, void * I
         EventHandler = game->EventHandlers.DMENU_Handlers_ToggleItem;
     }
 
-    return CreateGeneralComponent(pItem, ItemName, ItemVariable, game->Types.DMENU_Types_ToggleItem, DMENU_HandlerType_ToggleItem, EventHandler) != 0;
+    return CreateGeneralComponent(pItem, ItemName, ItemVariable, game->Types.DMENU_Types_ToggleItem, DMENU_EventHandlerType_ToggleItem, EventHandler) != 0;
 }
 
 
@@ -1004,7 +1000,7 @@ int DMENU_CreateToggleItem(dmenu_item_t * pItem, const char * ItemName, void * I
 // Initialize a provided DMENU::Item (pItem) of type ExecItem with the specified name, variable, and an optional event handler
 int DMENU_CreateExecItem(dmenu_item_t * pItem, const char * ItemName, void * ItemFunction)
 {
-    int ret = CreateGeneralComponent(pItem, ItemName, nullptr, game->Types.DMENU_Types_ExecItem, DMENU_HandlerType_ExecItem, ItemFunction) != 0;
+    int ret = CreateGeneralComponent(pItem, ItemName, nullptr, game->Types.DMENU_Types_ExecItem, DMENU_EventHandlerType_ExecItem, ItemFunction) != 0;
     
     if (ret == 0)
     {
@@ -1386,7 +1382,7 @@ int InsertItemInParent(dmenu_menu_t * parent_menu, dmenu_item_t * item, const ch
 
 
 
-    target_item = (dmenu_item_t *) DMENU_FindComponent(target_item_name, parent_menu, stype_item, false);
+    target_item = (dmenu_item_t *) DMENU_FindComponent(target_item_name, parent_menu, DMENU_sType_Item, false);
     if (target_item == nullptr)
     {
         if (errno)
