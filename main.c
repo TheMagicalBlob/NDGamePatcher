@@ -41,6 +41,16 @@ NdGame_t * game;
 
 static int watchpoint_count = 0;
 
+static int* pkqueue;
+
+#define KnownNdExeCount 4
+static const char * KnownNdExecutables[KnownNdExeCount] = {
+    "%s.elf",
+    "%s-rtm.elf",
+    "%s-pgo-lto.elf",
+    "%s-pgo-train.elf"
+};
+
 
 
 
@@ -429,22 +439,17 @@ static GameId_t GetGamdId(title_id_check_t check)
 
 
 
-
-static int load_ndgame(GameId_t game_id, pid_t pid, app_info_t * app_info)
+// Initialize the ndgame global with the current game's app info & app version
+static int LoadAppMeta(pid_t pid, app_info_t * app_info)
 {
-    //#
-    //## Load app metadata
-    //#
+    #if VERBOSITY > 0
     echo("Loading NDGame for pid %d", pid);
-
-    long ret;
-    ret = sceKernelGetAppInfo(pid, app_info);
-    __rerrv(ret != 0, 1, "sceKernelGetAppInfo(%d, 0x%llX) retuned error (%d)", ret, pid, app_info)
+    #endif
     
     game->pid = pid;
     strncpy(game->title_id, app_info->title_id, sizeof(app_info->title_id));
 
-    ret = sceShellCoreUtilGetAppLaunchedParamString(app_info->app_id, "TITLE", game->title, sizeof(game->title));
+    int ret = sceShellCoreUtilGetAppLaunchedParamString(app_info->app_id, "TITLE", game->title, sizeof(game->title));
     __rerrv(ret != 0, 1, "sceShellCoreUtilGetAppLaunchedParamString(%d, %s, 0x%llX, %d) returned error (%d)", ret, app_info->app_id, "TITLE", (char *) game->title, sizeof(game->title))
 
     ret = sceShellCoreUtilGetAppLaunchedParamString(app_info->app_id, "CONTENT_VERSION", game->app_ver, sizeof(game->app_ver));
@@ -456,15 +461,54 @@ static int load_ndgame(GameId_t game_id, pid_t pid, app_info_t * app_info)
         __rerrv(ret != 0, 1, "sceShellCoreUtilGetAppLaunchedParamString(%d, %s, 0x%llX, %d) returned error (%d)", ret, app_info->app_id, "APP_VER", (char *) game->app_ver, sizeof(game->app_ver))
     }
 
+    return ret;
+}
 
 
 
-    //#
-    //## Load function and variable addresses
-    //#
-    InitSupportTable(game_id, encode_sid(game->app_ver));
+
+
+
+// Check for an already-running bigapp matching a known title id & app version pair
+static pid_t CheckForExistingApp() {
+    pid_t ret;
+    char namebuf[0x40];
+    const char * games[] = { "T2R", "T1x" };
+    #if VERBOSITY > 1
+    echo("Checking for an already-running known game");
+    #endif
+
+
+
+    if ((ret = find_pid("eboot.bin")) > 0 || (ret = find_pid("eboot.elf")) > 0) {
+        #if VERBOSITY > 1
+        echo("Detected eboot");
+        #endif
+        return ret;
+    }
+
+    for (int j = 0; j < sizeof(games) / sizeof(const char *); ++j)
+    for (int i = 0; i < KnownNdExeCount; ++i)
+    {
+        snprintf((char *) namebuf, sizeof(namebuf), KnownNdExecutables[i], games[j]);
+        ret = find_pid((const char *) namebuf);
+
+        if (ret > 0) {
+            #if VERBOSITY > 1
+            echo("Detected secondary ND elf \"%s\"", (char *) namebuf);
+            #endif
+            return ret;
+        }
+    }
+
+
+    
+    #if VERBOSITY > 1
+    echo("No known game detected, waiting for new bigapp spawn.\n");
+    #endif
     return 0;
 }
+
 
 
 
@@ -474,28 +518,40 @@ static int load_ndgame(GameId_t game_id, pid_t pid, app_info_t * app_info)
 // Wait for an eboot.bin process to be found, then connect and attach to it if it's title id matches one of the known ones
 // Saves the pid, app id, and title id of the attached process to the provided ndgame struct
 // 
-//! TODO: Add support for the other naughtydog executable names so the payload works regardless of which is running
-static pid_t wait_for_app_launch(const char * ProcessName)
+static pid_t WaitForAppLaunch(int kqueue)
 {
-    pid_t pid;
+    int ret;
+    struct kevent event;
+    #if VERBOSITY > 0
+    echo("Waiting for new bigapp");
+    #endif
 
-    //! TODO: Replace with kernel event method. We've already added credits for it, understand and then use it already
-    // Check for any running eboot.bin processes
-    pid = find_pid(ProcessName);
-    echo("find_pid: %d", pid);
+    while (1) {
+        ret = kevent(kqueue, nullptr, 0, &event, 1, NULL);
+        __err(ret == -1, "kevent returned error while waiting for child. See errno")
+        if (ret == 0) {
+            continue;
+        }
 
-    while (pid == -1) {
-        sleep(10);
-        pid = find_pid(ProcessName);
-        echo("_find_pid: %d", pid);
+        echo(
+            "NOTE_CHILD: %d\n"
+            "NOTE_EXEC: %d\n"
+            "IDENT: %d\n",
+            "data: 0x%llX\n",
 
-        if (pid > 0) {
-            echo("Game launched (%d), waiting an extra 15 seconds for the game to fully launch", pid); // Also to wait for klog output to calm down
-            sleep(15);
+
+            (event.fflags & NOTE_CHILD) == 0,
+            (event.fflags & NOTE_EXEC) == 0,
+            event.ident,
+            event.data
+        );
+
+        if ((event.fflags & NOTE_CHILD) == 0 && (event.fflags & NOTE_EXEC) == 0 && event.ident != -1)
+        {
+            echo("Returning child process %d", event.ident);
+            return event.ident;
         }
     }
-
-    return pid;
 }
 
 
@@ -513,33 +569,38 @@ static int TraceGame(pid_t pid)
     app_info_t app_info;
     int ret = sceKernelGetAppInfo(pid, &app_info);
     __rerrv(ret != 0, 1, "sceKernelGetAppInfo Failed. Aborting payload.");
-    
+
+    // Check for a supported title id
     GameId_t game_id = GetGamdId(encode_sid(app_info.title_id));
     if (game_id != NONE)
     {
-        game->game_id = game_id;
+        // Read application metadata (app version and title)
+        ret = LoadAppMeta(pid, &app_info);
+        __rerrv(ret != 0, 1, "Failed to load application metadata for %s (pid %d)", app_info.title_id, pid)
+        
+        
+        //# Load support table
+        ret = GetSupportTableIndex(game_id, encode_sid(game->app_ver));
+        __rerrv(ret == -1, 1, "Unknown game or unsupported version; waiting for next bigapp. [Title ID: %s, App Version: %s]", game->title_id, game->app_ver)
+
+
+        // Attach to new game process
+        ret = attach(pid);
+        __rerrv(ret, 1, "Unable to attach to process, aborting.");
+        // Wait for the process to stop
+        ret = proc_wait(true);
+        __rerrv(ret == -1, 1, "proc_wait returned error when waiting after initial attachment, aborting")
+
 
         //! TODO: Update hardcoded addresses to have a zero base address, updating them on NdGame_t init with the process' base address
         // Check for intended base address
         game->BaseAddress = kernel_dynlib_mapbase_addr(game->pid, 0);
         game->Entry = (void *) kernel_dynlib_entry_addr(game->pid, 0);
 
-        // Attach to new game process
-        ret = attach(pid);
-        __rerrv(ret, 1, "Unable to attach to process, aborting.");
-
-        // Wait for the process to stop
-        ret = proc_wait(true);
-        __rerrv(ret == -1, 1, "proc_wait returned error when waiting after initial attachment, aborting")
-
-
-        // Save id of process only once attached
         game->game_id = game_id;
+        LoadSupportTable(ret);
 
-        // Read application metadata (app version and title)
-        ret = load_ndgame(game_id, pid, &app_info);
-        __rerrv(ret != 0, 1, "Failed loading ndgame, aborting finding & tracing of game.");
-        
+
 
 
         notify(
@@ -571,9 +632,31 @@ static int TraceGame(pid_t pid)
 
 
 
+static void WaitForAppExit(int q) {
+    int ret;
+    struct kevent ev;
+    while(1) {
+        ret = kevent(q, nullptr, 0, &ev, 1, NULL);
+        if (ret == 0){
+            continue;
+        }
+        __err(ret == -1, "kevent error when waiting for app exit")
+
+        if (ev.fflags & NOTE_EXIT && ev.ident == game->pid) {
+            echo("Patched game process exited (%d, %s:%s)\n", ev.ident, game->title_id, game->app_ver);
+            return;
+        }
+    }
+}
 
 
-void print_exit_message()
+
+
+
+
+
+
+void ExitPrint()
 {
     kprintf("\n=============================\n| DMenu Payload Exited (%d) |\n=============================\n\n", getpid());
 }
@@ -581,7 +664,7 @@ void print_exit_message()
 
 
 
-void cleanup(int exit_code)
+void cleanup()
 {
     echo("\n==================================\n| DMenu Payload Exiting... (%d) |\n==================================", getpid());
     
@@ -612,8 +695,11 @@ void cleanup(int exit_code)
         logfile = 0;
     }
 
-    echo("Exiting");
-    exit(exit_code);
+    if (*pkqueue != 0)
+    {
+        echo("Closing kqueue");
+        close(*pkqueue);
+    }
 }
 
 
@@ -624,9 +710,12 @@ void cleanup(int exit_code)
 
 #ifdef TESTS
 //### Testing shit
-static void debug_misc()
+static int debug_misc()
 {
     DumpSupportTable();
+
+    // break from main loop on return if true
+    return 1;
 }
 #endif
 
@@ -650,7 +739,8 @@ static int start()
 void assertionHandler(int signal, siginfo_t * info, void * vcontext)
 {
     AssertionHandler(signal, info, vcontext);
-    cleanup(signal == SIGSEGV);
+    cleanup();
+    exit(1);
 }
 
 
@@ -670,34 +760,33 @@ int main() {
 
 
     // Set handler to print exit message
-    atexit(print_exit_message);
+    atexit(ExitPrint);
     
     
     // Kill any previous instances
-    pid_t pid;
-    const int waitTime = 4;
-    if ((pid = find_pid(PAYLOAD_NAME)) > 0)
+    pid_t prevpid;
+    if ((prevpid = find_pid(PAYLOAD_NAME)) > 0)
     {
-        echo("Terminating old %s instance (pid: %d)...\n", PAYLOAD_NAME, pid);
+        echo("Terminating old %s instance (pid: %d)...\n", PAYLOAD_NAME, prevpid);
         
-        kill(pid, SIGTERM);
+        kill(prevpid, SIGTERM);
 
-        echo("\n# Sent termination signal to previous %s instance %d\n# Waiting %d seconds before force-killing process if it's still active", PAYLOAD_NAME, pid, waitTime);
-        sleep(waitTime);
+        echo("\n# Sent termination signal to previous %s instance %d\n# Waiting %d seconds before force-killing process if it's still active", PAYLOAD_NAME, prevpid, 4);
+        sleep(4);
 
-        if (find_pid(PAYLOAD_NAME) == pid)
+        if (find_pid(PAYLOAD_NAME) == prevpid)
         {
-            echo("\n# Process %d still running %d seconds after SIGTERM; force-killing process.", pid, waitTime);
-            ForceKillProc(pid);
-            sleep(waitTime);
+            echo("\n# Process %d still running %d seconds after SIGTERM; force-killing process.", prevpid, 4);
+            ForceKillProc(prevpid);
+            sleep(4);
 
-            if (find_pid(PAYLOAD_NAME) == pid)
+            if (find_pid(PAYLOAD_NAME) == prevpid)
             {
-                echo("\n# WARNING: Previous %s instance(s) still running (%d)\n", PAYLOAD_NAME, pid);
+                echo("\n# WARNING: Previous %s instance(s) still running (%d)\n", PAYLOAD_NAME, prevpid);
             }
         }
         else {
-            echo("Process %d terminated without issue", pid);
+            echo("Process %d terminated without issue", prevpid);
         }
 
         
@@ -706,9 +795,17 @@ int main() {
 #endif
         return 0;
     }
+    
+    
+    
+    //! tryna see whether we still kp occasionally. we keep panicking before the entry print shows, but I'm not sure whether the payload is crashing instantly, or we're causing the panic in between printing the message and klogsrv echoing it to putty
+    sleep(2);
 
 
 
+    //#
+    //## Setup sigaction
+    //#
     // Set some handlers for cleanup shit so I can stop rebooting the game every time the payload is killed
     struct sigaction handler;
     memset(&handler, 0, sizeof(struct sigaction));
@@ -718,52 +815,86 @@ int main() {
     sigaction(SIGTERM, &handler, NULL);
     sigaction(SIGSEGV, &handler, NULL);
 
+
+
+
+    //#
+    //## Setup syscore watcher
+    //#
+    errno = 0;
+    pid_t syscorePid = find_pid("SceSysCore.elf");
+    if (syscorePid == -1)
+    {
+        notify("ERROR: find_pid returned error searching for SceSysCore.elf; payload aborting.");
+        __rerrv(syscorePid == -1, 1, "find_pid returned error when searching for syscore\n");
+    }
+    
+    int q = kqueue();
+    __rerrv(q < 1, 1, "Failed to register new kernel queue, aborting payload (%s).", strerror(errno))
+    
+    pkqueue = &q;
+    struct kevent event;
+    EV_SET(&event, syscorePid, EVFILT_PROC, EV_ADD | EV_CLEAR, NOTE_TRACK | NOTE_EXEC | NOTE_CHILD | NOTE_EXIT, 0, nullptr);
+    
+    int ret = kevent(q, &event, 1, nullptr, 0, NULL);
+    __rerrv(ret == -1, 1, "Failed to register kevent changelist, aborting payload (%s).", strerror(errno))
+    
+    
+
+
+    //#
+    //## Payload init / wait for child
+    //#
     game = &ndgame;
     watchpoint_count = 0;
-    
-    
-    
-    //#
-    //## Find game process to trace
-    //#
 
-    // Wait for a new bigapp process launch
-    pid = wait_for_app_launch("eboot.bin");
-    __rerrv(pid < 1, 1, "Invalid process id returned from launched game (%d), aborting payload", pid);
+    pid_t pid = CheckForExistingApp();
 
-    // Attach and initialize the game process if it's title id returns a known Game ID
-    int ret = TraceGame(pid);
-
-    //! TODO: Once we're checking kevents for app launch instead of using find_pid and can wait for app exit, edit this to restart the search for the game process
-    if (game->game_id == NONE)
+    while (1)
     {
-        echo("No known game detected. Aborting payload");
-        return 1;
+        if (pid == 0) {
+            // Wait for a new bigapp process launch
+            pid = WaitForAppLaunch(q);
+            __rerrv(pid < 1, 1, "Invalid process id returned from launched game (%d), aborting payload", pid);
+        }
+
+
+        // Attach and initialize the game process if it's title id returns a known Game ID
+        ret = TraceGame(pid);
+        __rerrv(ret != 0, 1, "Unhandled error tracing game process, aborting payload.");
+        if (game->game_id == NONE)
+        {
+            continue;
+        }
+
+
+
+    #ifdef TESTS
+        //#
+        //## Payload DEBUG START
+        //#
+        if (debug_misc())
+            break;
+        
+    #else
+        //#
+        //## Payload START
+        //#
+        
+        echo("Payload start");        
+        // Payload start
+        ret = start();
+        __err(ret, "Payload start exited with error");
+    #endif
+    
+        // Payload exit cleanup
+        WaitForAppExit(q);
+        pid = 0;
     }
-    __rerrv(ret != 0, 1, "Unhandled error tracing game process, aborting payload.");
-
-
-#ifdef TESTS
-    //#
-    //## Payload DEBUG START
-    //#
-    debug_misc();
-    cleanup(ret);
-    return 0;
-#endif
-    
 
     
-    //#
-    //## Payload START
-    //#
-    
-    // Payload start
-    ret = start();
-    __err(ret, "Payload start exited with error");
-
-    // Payload exit cleanup
-    cleanup(ret);
-    return ret;
+    echo("Cleaning up and exiting");
+    cleanup();
+    exit(0);
 }
 

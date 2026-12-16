@@ -238,36 +238,35 @@ static const suppport_table_t TitleSupportTable[] =
 
 
 
+int GetSupportTableIndex(GameId_t game_id, app_version_sid_t app_ver) {
+    // Loop through the support table looking for an entry that matches the provided game id and app version
+    for (unsigned i = 0; i < sizeof(TitleSupportTable); i++)
+    {
+        if (game_id == TitleSupportTable[i].game_id && app_ver == TitleSupportTable[i].app_ver_sid)
+        {
+            return i;
+        }
+    }
 
-
+    return -1;
+}
 
 
 
 // Load various function and variable addresses. Function's in the header file to try and make adding support less tedious
-int InitSupportTable(GameId_t game_id, app_version_sid_t app_ver)
+void LoadSupportTable(int TableIndex)
 {
-    suppport_table_t table;
+    suppport_table_t table = TitleSupportTable[TableIndex];
 
-    // Loop through the support table looking for an entry that matches the provided game id and app version
-    for (unsigned i = 0; i < sizeof(TitleSupportTable); i++)
-    {
-        table = TitleSupportTable[i];
+    #if VERBOSITY > 0
+    echo("Intializing support table");
+    #endif
+    game->Types = table.Types;
+    game->EventHandlers = table.Handlers;
+    game->Addrs = table.Addrs;
 
-        if (game_id == table.game_id && app_ver == table.app_ver_sid)
-        {
-            game->Types = table.Types;
-            game->EventHandlers = table.Handlers;
-            game->Addrs = table.Addrs;
-
-            // Load the menu group pointers
-            game->DevMenu       = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.DevMenu);
-            game->QuickMenu     = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.QuickMenu);
-            game->FavoritesMenu = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.FavoritesMenu);
-            return 0;
-        }
-    }
-
-
-    echo("ERROR: Unable to load addresses for current game. (Game ID: %d / app_ver SID: 0x%llX)", game_id, app_ver);
-    return 1;
+    // Load the menu group pointers
+    game->DevMenu       = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.DevMenu);
+    game->QuickMenu     = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.QuickMenu);
+    game->FavoritesMenu = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.FavoritesMenu);
 }

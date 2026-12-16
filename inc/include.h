@@ -14,6 +14,8 @@
 #include <sys/sysctl.h>
 #include <sys/stat.h>
 #include <sys/mman.h>
+// #include <sys/user.h>
+#include <sys/event.h>
 
 #include <ps5/klog.h>
 #include <ps5/kernel.h>
@@ -51,13 +53,13 @@
 #define DEBUG
 
 // Run whatever debug/test code is present, rather than the main payload code
-#define TESTS
+// #define TESTS
 
 // 0: Disabled
 // 1: Basic
 // 2: Detailed
 // 3: Excessive
-#define VERBOSITY 2
+#define VERBOSITY 1
 
 // Duplicate all output on the PS5 in a text file at /data/bLog.txt
 // #define LOGFILE
