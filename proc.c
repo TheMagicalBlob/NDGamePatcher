@@ -499,15 +499,17 @@ int set_watchpoint(short index, void * address, int wp_type, int wp_len)
         regs.dr[7] |= DBREG_DR7_SET(index, wp_len, wp_type, DBREG_DR7_LOCAL_ENABLE | DBREG_DR7_GLOBAL_ENABLE);  // len=4 => DBREG_DR7_LEN_4 (macro encodes bits)
         (*wp_count)++;
 
-        if (0)
+        #if VERBOSITY > 1
         echo("Set Watchpoint #%d at 0x%llX, applying to %d threads.", index, address, thread_count);
+        #endif
     }
     else {
         regs.dr[7] |= DBREG_DR7_SET(index, 0, 0, 0);
         (*wp_count)--;
-     
-        if (0)
+
+        #if VERBOSITY > 1
         echo("Removed Watchpoint #%d, applying to %d threads.", index, thread_count);
+        #endif
     }
     
     

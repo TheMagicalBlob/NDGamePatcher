@@ -114,7 +114,7 @@ typedef enum wp_type
     WP_IOWR,     // Break on I/O reads or writes.
     WP_DATARW_NI // Break on data reads or writes but not instruction fetches.
 
-} wp_type_t;
+} wp_type_t; // For watchpoint length, use DBREG_DR7_LEN_1/2/4/8
 
 
 

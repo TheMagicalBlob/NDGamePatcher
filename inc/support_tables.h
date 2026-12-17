@@ -34,13 +34,12 @@ typedef struct suppport_table_s
 
 
 
-#if 1
+#if 0
 //#
 //## DEBUG support table(s)
 //#
 
-// Where support for individual titles and patches for said titles is actually added
-// Array containing the structs of various important addresses to apply to the global NdGame_t struct when a supported game is detected
+//! (for testing purposes)
 static const suppport_table_t TitleSupportTable[] =
 {
     //#
@@ -254,19 +253,36 @@ int GetSupportTableIndex(GameId_t game_id, app_version_sid_t app_ver) {
 
 
 // Load various function and variable addresses. Function's in the header file to try and make adding support less tedious
-void LoadSupportTable(int TableIndex)
+int LoadSupportTable(int TableIndex)
 {
     suppport_table_t table = TitleSupportTable[TableIndex];
 
-    #if VERBOSITY > 0
+    errno = 0;
+    #if VERBOSITY > 1
     echo("Intializing support table");
     #endif
+
+    __rerrv(table.DevMenu == nullptr || table.QuickMenu == nullptr || table.FavoritesMenu == nullptr, 1, "One or more of the menu group pointers was unset, unable to proceed.")
+    
     game->Types = table.Types;
     game->EventHandlers = table.Handlers;
     game->Addrs = table.Addrs;
+
+
+    int wp_index = *get_watchpoint_count();
+    if (read_ulong((unsigned long *) table.DevMenu) == 0) {
+        __rerrv(set_watchpoint(wp_index, table.FavoritesMenu, WP_DATARW, DBREG_DR7_LEN_8), 1, "Failed to set watchpoint needed for detecting whether the menu groups have been created")
+        __rerrv(proc_continue(), 1, "Unable to continue process, aborting")
+
+        proc_wait(true);
+        echo("menu groups should be initialized now");
+    }
+
 
     // Load the menu group pointers
     game->DevMenu       = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.DevMenu);
     game->QuickMenu     = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.QuickMenu);
     game->FavoritesMenu = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.FavoritesMenu);
+
+    return errno != 0;
 }
