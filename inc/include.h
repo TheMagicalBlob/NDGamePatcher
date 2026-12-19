@@ -59,7 +59,7 @@
 // 1: Basic
 // 2: Detailed
 // 3: Excessive
-#define VERBOSITY 1
+#define VERBOSITY 2
 
 // Duplicate all output on the PS5 in a text file at /data/bLog.txt
 // #define LOGFILE

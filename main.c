@@ -150,7 +150,7 @@ void notify(const char * message, ...)
     sceKernelSendNotificationRequest(0, &request, sizeof(request), 0); // Not sure what the first and last arg are for. One may be notification type though
 #endif
 #ifdef DEBUG
-    kprintf("[Notification]: %s\n", request.message);
+    echo("[Notification]: %s\n", request.message);
 #endif
 }
 
@@ -178,7 +178,7 @@ void log_message(const char * base_string, ...)
 
         if (logfile < 0)
         {
-            kprintf("Unable to open logfile (errno: %s)", strerror(errno));
+            kprintf("[%s] Unable to open logfile (errno: %s)", PAYLOAD_NAME, strerror(errno));
         }
     }
 
@@ -189,7 +189,7 @@ void log_message(const char * base_string, ...)
         int ret = write(logfile, message, strlen(message));
         if (ret == -1)
         {
-            kprintf("Write returned error? (%s)\n", strerror(errno));
+            kprintf("[%s] Write returned error? (%s)\n", PAYLOAD_NAME, strerror(errno));
         }
     }
 #endif
@@ -574,11 +574,9 @@ static int TraceGame(pid_t pid)
         
         
         //# Load support table
-        echo("support table index");
-        ret = GetSupportTableIndex(game_id, encode_sid(game->app_ver));
-        __rerrv(ret == -1, 1, "Unknown game or unsupported version; waiting for next bigapp. [Title ID: %s, App Version: %s]", game->title_id, game->app_ver)
+        int supportTableIndex = GetSupportTableIndex(game_id, encode_sid(game->app_ver));
+        __rerrv(supportTableIndex == -1, 1, "Unknown game or unsupported version; waiting for next bigapp. [Title ID: %s, App Version: %s]", game->title_id, game->app_ver)
 
-        echo("attaching");
 
         // Attach to new game process
         ret = attach(pid);
@@ -594,9 +592,8 @@ static int TraceGame(pid_t pid)
         game->Entry = (void *) kernel_dynlib_entry_addr(game->pid, 0);
 
         game->game_id = game_id;
-        ret = LoadSupportTable(ret);
-        if (ret)
-        {
+        ret = LoadSupportTable(supportTableIndex);
+        if (ret) {
             notify("Failed to initialize payload after attaching to process, see logs.\nAborting payload.");
             return 1;
         }
@@ -634,26 +631,34 @@ static int TraceGame(pid_t pid)
 
 static void WaitForAppExit(int q) {
     int ret;
-    struct kevent ev;
+    struct kevent ev1;
+    struct kevent ev2;
+    
+    EV_SET(&ev1, game->pid, EVFILT_PROC, EV_ADD | EV_CLEAR, NOTE_EXIT, 0, nullptr);
+
+    ret = kevent(q, &ev1, 1, nullptr, 0, NULL);
+    if (ret == -1) {
+        __err(1, "kevent registration failed")
+        echo("payload exiting, as we're unable to wait for application to exit.");
+        return;
+    }
+
+
+    #if VERBOSITY > 0
+    echo("Waiting for %d to exit", game->pid);
+    #endif
+
     while(1) {
-        ret = kevent(q, nullptr, 0, &ev, 1, NULL);
+        ret = kevent(q, nullptr, 0, &ev2, 1, NULL);
         if (ret == 0){
             continue;
         }
         __err(ret == -1, "kevent error when waiting for app exit")
 
-        if (ev.fflags & NOTE_EXIT && ev.ident == game->pid) {
-            echo("Patched game process exited (%d, %s:%s)\n", ev.ident, game->title_id, game->app_ver);
+        if (ev2.fflags & NOTE_EXIT) {
+            echo("Patched game process exited (%d, %s:%s)\n", ev2.ident, game->title_id, game->app_ver);
             return;
         }
-
-        echo(
-            "NOTE_EXIT: %d"
-            "IDENT: %ld",
-
-            ev.fflags & NOTE_EXIT,
-            ev.ident            
-        );
     }
 }
 
@@ -756,11 +761,11 @@ int main() {
     syscall(SYS_thr_set_name, -1, PAYLOAD_NAME); // Set process name
 
     echo("\n"
-        "====================================\n"
-        "| "PAYLOAD_NAME" Entry.\n"
-        "| Built: %s W/ C %ld\n"
-        "| From: %s\n"
-        "====================================\n",
+        "#====================================\n"
+        "# "PAYLOAD_NAME" Entry.\n"
+        "# Built: %s W/ C %ld\n"
+        "# From: %s\n"
+        "#====================================\n",
         
         __DATE__, __STDC_VERSION__,
         __FILE__
@@ -861,6 +866,8 @@ int main() {
             // Wait for a new bigapp process launch
             pid = WaitForAppLaunch(q);
             __errg(pid < 1, _exit, "Invalid process id returned from launched game (%d), aborting payload", pid);
+
+            sleep(1);
         }
 
 
@@ -886,13 +893,14 @@ int main() {
         //## Payload START
         //#
         
-        echo("Payload start");        
+        echo("Payload start");
         // Payload start
         ret = start();
         __err(ret, "Payload start exited with error");
     #endif
     
         // Payload exit cleanup
+        proc_continue();
         WaitForAppExit(q);
         pid = 0;
     }
