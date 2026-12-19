@@ -50,7 +50,7 @@
 //#
 
 // Do some basic extra debugging processes, as well as prints
-#define DEBUG
+// #define DEBUG
 
 // Run whatever debug/test code is present, rather than the main payload code
 // #define TESTS
@@ -59,7 +59,7 @@
 // 1: Basic
 // 2: Detailed
 // 3: Excessive
-#define VERBOSITY 2
+#define VERBOSITY 1
 
 // Duplicate all output on the PS5 in a text file at /data/bLog.txt
 // #define LOGFILE

@@ -525,9 +525,9 @@ static pid_t WaitForAppLaunch(int kqueue)
     int ret;
     pid_t pid;
     struct kevent event;
-    #if VERBOSITY > 0
+#if VERBOSITY > 0
     echo("Waiting for new bigapp");
-    #endif
+#endif
     
     while (1) {
         ret = kevent(kqueue, nullptr, 0, &event, 1, NULL);
@@ -542,7 +542,9 @@ static pid_t WaitForAppLaunch(int kqueue)
 
         if ((event.fflags & NOTE_EXEC) != 0 && pid != -1)
         {
-            notify("Returning child process %d (%d)", pid, event.ident);
+#if VERBOSITY > 0
+            echo("Returning child process %d", pid);
+#endif
             return pid;
         }
     }
@@ -605,15 +607,19 @@ static int TraceGame(pid_t pid)
             "Title ID: %s (%s)\n"
             "App Version: %s\n"
             "Title: %s\n\n"
+            #ifdef TESTS
             "Base Address: 0x%llX\n"
-            "Entry: 0x%llX\n",
-            
-            pid,
+            "Entry: 0x%llX\n"
+            #endif
+
+            ,pid,
             game->title_id, game->game_id == T2R ? "T2R" : "T1x",
             game->app_ver,
-            game->title,
-            game->BaseAddress,
+            game->title
+            #ifdef TESTS
+            ,game->BaseAddress,
             game->Entry
+            #endif
         );
 
         return ret;
@@ -874,33 +880,30 @@ int main() {
         // Attach and initialize the game process if it's title id returns a known Game ID
         ret = TraceGame(pid);
         __errg(ret != 0, _exit, "Unhandled error tracing game process, aborting payload.");
-        if (game->game_id == NONE)
+        if (game->game_id != NONE)
         {
-            continue;
+#ifdef TESTS
+            //#
+            //## Payload DEBUG START
+            //#
+            if (debug_misc())
+                break;
+            
+#else
+            //#
+            //## Payload START
+            //#
+            
+            echo("Payload start");
+            // Payload start
+            ret = start();
+            __err(ret, "Payload start exited with error");
+#endif
+            proc_continue();
         }
 
 
-
-    #ifdef TESTS
-        //#
-        //## Payload DEBUG START
-        //#
-        if (debug_misc())
-            break;
-        
-    #else
-        //#
-        //## Payload START
-        //#
-        
-        echo("Payload start");
-        // Payload start
-        ret = start();
-        __err(ret, "Payload start exited with error");
-    #endif
-    
-        // Payload exit cleanup
-        proc_continue();
+        // Wait for process to exit before searching for new one
         WaitForAppExit(q);
         pid = 0;
     }

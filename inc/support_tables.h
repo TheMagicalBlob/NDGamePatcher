@@ -270,35 +270,20 @@ int LoadSupportTable(int TableIndex)
 
 
     int wp_index = *get_watchpoint_count();
+
+    //! CHECK THIS!!! If we can read from it, the game is frozen; so how the fuck's it gonna write anything?
     while (read_ulong((unsigned long *) table.DevMenu) < 1) {
-        echo("Debug menus are not yet initialized, waiting.");
         __rerrv(set_watchpoint(wp_index, table.FavoritesMenu, WP_DATARW, DBREG_DR7_LEN_8), 1, "Failed to set watchpoint needed for detecting whether the menu groups have been created")
         __rerrv(proc_continue(), 1, "Unable to continue process, aborting")
         
         proc_wait(true);
     }
-    echo("menu groups should be initialized by the game now (0x%llX)", read_ulong((unsigned long *) table.DevMenu));
     
 
     // Load the menu group pointers
     game->DevMenu       = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.DevMenu);
     game->QuickMenu     = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.QuickMenu);
     game->FavoritesMenu = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.FavoritesMenu);
-
-
-    //!
-    echo("\n"
-        "0x%llX = *0x%llX\n"
-        "0x%llX = *0x%llX\n"
-        "0x%llX = *0x%llX\n",
-
-        game->DevMenu,
-        table.DevMenu,
-        game->QuickMenu,
-        table.QuickMenu,
-        game->FavoritesMenu,
-        table.FavoritesMenu
-    );
 
     return errno != 0;
 }
