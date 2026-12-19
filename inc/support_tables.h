@@ -87,7 +87,7 @@ static const suppport_table_t TitleSupportTable[] =
 
         .DevMenu       = (dmenu_menu_group_t *) 0x3c174d8, // 0x6b63998, // (is actually a dmenu_menu_group_t **, but is read and replaced on ndgame struct init)
         .QuickMenu     = (dmenu_menu_group_t *) 0x3c174d0, // 0x6b64670,
-        .FavoritesMenu = (dmenu_menu_group_t *) 0x3c174e0, //0x6b639a0,
+        .FavoritesMenu = (dmenu_menu_group_t *) 0x3c174e0, // 0x6b639a0,
 
         { // Function & other misc. addresses
 
@@ -161,9 +161,9 @@ static const suppport_table_t TitleSupportTable[] =
         V02002000,
 
         // MenuGroups
-        .DevMenu       = (dmenu_menu_group_t *) 0x6a34a68, // (is actually a dmenu_menu_group_t **, but is read and replaced on ndgame struct init)
-        .QuickMenu     = (dmenu_menu_group_t *) 0x6a35720,
-        .FavoritesMenu = (dmenu_menu_group_t *) 0x6a34a70,
+        .DevMenu       = (dmenu_menu_group_t *) 0x5001368, // 0x6a34a68, // (is actually a dmenu_menu_group_t **, but is read and replaced on ndgame struct init)
+        .QuickMenu     = (dmenu_menu_group_t *) 0x5001360, // 0x6a35720,
+        .FavoritesMenu = (dmenu_menu_group_t *) 0x5001370, // 0x6a34a70,
 
         {
             .Free          = (void *) 0x30ed250,
