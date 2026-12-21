@@ -87,7 +87,7 @@ int detach(const char * from)
     kill(pid, SIGSTOP);
     
     ret = proc_wait(false);
-    __err(ret != 0, "Error waiting for process, but we're exiting anyway");
+    __err(ret == -1, "Error waiting for process, but we're exiting anyway");
     bzero(game, sizeof(NdGame_t));
 
 

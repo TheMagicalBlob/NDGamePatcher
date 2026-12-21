@@ -293,9 +293,10 @@ int write_single(float * address, float value)
 // Returns the amount of characters read, or 0 if there were any errors such as a null string or buffer pointer, or an I/O issue
 int read_string(const char * source, char * buffer)
 {
-    if (source == 0)
-    {
+    if (source == 0) {
+#if VERBOSITY > 1
         echo("null string pointer provided.");
+#endif
         strncpy("(null)", buffer, 7);
         return -1;
     }
@@ -305,9 +306,10 @@ int read_string(const char * source, char * buffer)
     ret = proc_read(game->pid, 1, (void *) source, buffer, __FUNCTION__);
     __rerrv(ret != 1, -1, "ERROR: Failed checking first character of string at 0x%llX before reading full string, aborting %s", source, __FUNCTION__);
 
-    if (buffer == 0) 
-    {
+    if (buffer == 0) {
+#if VERBOSITY > 2
         echo("Empty string at address 0x%llX.", (unsigned long) source);
+#endif
         return 0;
     }
     
@@ -329,18 +331,23 @@ int read_string(const char * source, char * buffer)
 int write_string(void * dest, const char * str)
 {
     if (!dest) {
+#if VERBOSITY > 0
         echo("null destination string pointer provided.");
+#endif
         return -1;
     }
 
     if (!str) {
+#if VERBOSITY > 0
         echo("null source string pointer provided.");
+#endif
         return -1;
     }
 
-    if (!*str) 
-    {
+    if (!*str) {
+#if VERBOSITY > 2
         echo("Empty string at address 0x%llX.", (unsigned long long) dest);
+#endif
         return -1;
     }
     

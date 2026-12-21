@@ -18,12 +18,12 @@ Credits so far:
 
 
 //# external functions to link
+extern int sceSystemServiceGetAppIdOfRunningBigApp();
 extern int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
 extern int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
-// extern int sceKernelLoadStartModule(const char *name, uint64_t argc, const void *argv, uint32_t flags, void *, int *result);
-// extern int sceShellCoreUtilGetAppLaunchedParamInt(const uint32_t appid, const char * key, int* out);
 extern int sceShellCoreUtilGetAppLaunchedParamString(const uint32_t appid, const char * key, char* out, size_t out_sz);
-// extern int sceKernelTerminateProcess(pid_t, int *);
+// extern int sceShellCoreUtilGetAppLaunchedParamInt(const uint32_t appid, const char * key, int* out);
+// extern int sceKernelLoadStartModule(const char *name, uint64_t argc, const void *argv, uint32_t flags, void *, int *result);
 
 
 
@@ -127,8 +127,6 @@ int echo(const char * string, ...) {
     return 0;
 #endif
 }
-
-
 
 
 
@@ -626,7 +624,9 @@ static int TraceGame(pid_t pid)
     }
 
 
+#if VERBOSITY > 0
     echo("Unknown game, ignoring %s.", app_info.title_id);
+#endif
     return 0;
 }
 
@@ -663,6 +663,7 @@ static void WaitForAppExit(int q) {
 
         if (ev2.fflags & NOTE_EXIT) {
             echo("Patched game process exited (%d, %s:%s)\n", ev2.ident, game->title_id, game->app_ver);
+            game->pid = 0;
             return;
         }
     }
@@ -681,22 +682,23 @@ void ExitPrint()
 }
 
 
-
+/*
+Idlesauce:
+If you write a ret to kdata_base-0x4824b0 (after a hv exploit ofc) on 4.03 then youll get some klogs if it died from a fatal trap, like a segfault in kernel mode, if its panicing because it fails some explicit check then you might have to hook panic 
+*/
 
 void cleanup()
 {
     echo("\n==================================\n| DMenu Payload Exiting... (%d) |\n==================================", getpid());
-    
 
-    if (game != 0 && game->pid)
+    if (game != 0 && game->pid && sceSystemServiceGetAppIdOfRunningBigApp() > 0)
     {
-        if (proc_stop())
-        {
+        if (proc_stop()) {
             echo("Unable to suspend process %d", game->pid);
         }
         proc_wait(false);
         
-        if (get_watchpoint_count())
+        if (*get_watchpoint_count())
         {
             echo("Clearing watchpoints and detaching from process %d", game->pid);
             clear_watchpoint(-1);
