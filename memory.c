@@ -1,7 +1,7 @@
 #include "inc/include.h"
 #include "inc/dmenu.h"
 
-extern NdGame_t * game;
+extern NdGame_t ndgame;
 
 /*
 *	Operations in piod_op.
@@ -50,8 +50,8 @@ static int proc_read(pid_t pid, size_t Length, void * Source, void * Destination
 
 
     //! TODO: Avoid changing vmem protections when not writing to .text
-    int prot = kernel_get_vmem_protection(pid, game->BaseAddress, Length);
-    kernel_set_vmem_protection(pid, game->BaseAddress, Length, prot | PROT_READ);
+    int prot = kernel_get_vmem_protection(pid, ndgame.BaseAddress, Length);
+    kernel_set_vmem_protection(pid, ndgame.BaseAddress, Length, prot | PROT_READ);
 
     struct ptrace_io_desc iod = { PIOD_READ_D, Source, Destination, Length };
 
@@ -63,7 +63,7 @@ static int proc_read(pid_t pid, size_t Length, void * Source, void * Destination
         return -1;
     }
 
-    kernel_set_vmem_protection(pid, game->BaseAddress, Length, prot);
+    kernel_set_vmem_protection(pid, ndgame.BaseAddress, Length, prot);
 
 
     #if VERBOSITY > 2
@@ -104,8 +104,8 @@ static int proc_write(pid_t pid, size_t Length, void * Destination, void * Sourc
     }
 
 
-    int prot = kernel_get_vmem_protection(pid, game->BaseAddress, Length);
-    kernel_set_vmem_protection(pid, game->BaseAddress, Length, prot | PROT_READ);
+    int prot = kernel_get_vmem_protection(pid, ndgame.BaseAddress, Length);
+    kernel_set_vmem_protection(pid, ndgame.BaseAddress, Length, prot | PROT_READ);
 
     struct ptrace_io_desc iod = { PIOD_WRITE_D, Destination, Source, Length };
 
@@ -117,7 +117,7 @@ static int proc_write(pid_t pid, size_t Length, void * Destination, void * Sourc
         return -1;
     }
 
-    kernel_set_vmem_protection(pid, game->BaseAddress, Length, prot);
+    kernel_set_vmem_protection(pid, ndgame.BaseAddress, Length, prot);
 
     
     #if VERBOSITY > 2
@@ -136,7 +136,7 @@ static int proc_write(pid_t pid, size_t Length, void * Destination, void * Sourc
 
 int read_bytes(size_t len, byte * source, byte * destination)
 {
-    return proc_read(game->pid, len, source, destination, __FUNCTION__);
+    return proc_read(ndgame.pid, len, source, destination, __FUNCTION__);
 }
 
 
@@ -144,7 +144,7 @@ int read_bytes(size_t len, byte * source, byte * destination)
 
 int write_bytes(size_t len, byte * destination, byte * value)
 {
-    return proc_write(game->pid, len, destination, value, __FUNCTION__);
+    return proc_write(ndgame.pid, len, destination, value, __FUNCTION__);
 }
 
 
@@ -158,7 +158,7 @@ byte read_byte(byte * address)
 {
     byte data;
 
-    if (proc_read(game->pid, sizeof(byte), address, &data, __FUNCTION__) != sizeof(byte))
+    if (proc_read(ndgame.pid, sizeof(byte), address, &data, __FUNCTION__) != sizeof(byte))
     {
         return -1;
     }
@@ -171,7 +171,7 @@ byte read_byte(byte * address)
 
 int write_byte(byte * address, byte data)
 {
-    return proc_write(game->pid, sizeof(byte), address, &data, __FUNCTION__) != sizeof(byte);
+    return proc_write(ndgame.pid, sizeof(byte), address, &data, __FUNCTION__) != sizeof(byte);
 }
 
 
@@ -185,7 +185,7 @@ unsigned long read_ulong(unsigned long * address)
 {
     unsigned long data;
 
-    if (proc_read(game->pid, sizeof(unsigned long), address, &data, __FUNCTION__) != sizeof(unsigned long))
+    if (proc_read(ndgame.pid, sizeof(unsigned long), address, &data, __FUNCTION__) != sizeof(unsigned long))
     {
         return -1;
     }
@@ -198,7 +198,7 @@ unsigned long read_ulong(unsigned long * address)
 
 int write_ulong(unsigned long * address, unsigned long value)
 {
-    return proc_write(game->pid, sizeof(unsigned long), address, &value, __FUNCTION__) != sizeof(unsigned long);
+    return proc_write(ndgame.pid, sizeof(unsigned long), address, &value, __FUNCTION__) != sizeof(unsigned long);
 }
 
 
@@ -212,7 +212,7 @@ unsigned read_uint(unsigned * address)
 {
     unsigned data;
 
-    if (proc_read(game->pid, sizeof(unsigned), address, &data, __FUNCTION__) != sizeof(unsigned))
+    if (proc_read(ndgame.pid, sizeof(unsigned), address, &data, __FUNCTION__) != sizeof(unsigned))
     {
         return -1;
     }
@@ -225,7 +225,7 @@ unsigned read_uint(unsigned * address)
 
 int write_uint(unsigned * address, unsigned value)
 {
-    return proc_write(game->pid, sizeof(unsigned), address, &value, __FUNCTION__) != sizeof(unsigned);
+    return proc_write(ndgame.pid, sizeof(unsigned), address, &value, __FUNCTION__) != sizeof(unsigned);
 }
 
 
@@ -239,7 +239,7 @@ double read_double(double * address)
 {
     double data;
 
-    if (proc_read(game->pid, sizeof(double), address, &data, __FUNCTION__) != sizeof(double))
+    if (proc_read(ndgame.pid, sizeof(double), address, &data, __FUNCTION__) != sizeof(double))
     {
         return -1;
     }
@@ -252,7 +252,7 @@ double read_double(double * address)
 
 int write_double(double * address, double value)
 {
-    return proc_write(game->pid, sizeof(double), address, &value, __FUNCTION__) != sizeof(double);
+    return proc_write(ndgame.pid, sizeof(double), address, &value, __FUNCTION__) != sizeof(double);
 }
 
 
@@ -266,7 +266,7 @@ float read_single(float * address)
 {
     float data;
 
-    if (proc_read(game->pid, sizeof(float), address, &data, __FUNCTION__) != sizeof(float))
+    if (proc_read(ndgame.pid, sizeof(float), address, &data, __FUNCTION__) != sizeof(float))
     {
         return -1;
     }
@@ -279,7 +279,7 @@ float read_single(float * address)
 
 int write_single(float * address, float value)
 {
-    return proc_write(game->pid, sizeof(float), address, &value, __FUNCTION__) != sizeof(float);
+    return proc_write(ndgame.pid, sizeof(float), address, &value, __FUNCTION__) != sizeof(float);
 }
 
 
@@ -303,7 +303,7 @@ int read_string(const char * source, char * buffer)
     int ret;
     unsigned len;
 
-    ret = proc_read(game->pid, 1, (void *) source, buffer, __FUNCTION__);
+    ret = proc_read(ndgame.pid, 1, (void *) source, buffer, __FUNCTION__);
     __rerrv(ret != 1, -1, "ERROR: Failed checking first character of string at 0x%llX before reading full string, aborting %s", source, __FUNCTION__);
 
     if (buffer == 0) {
@@ -316,7 +316,7 @@ int read_string(const char * source, char * buffer)
     
     len = 0;
     do {
-        ret = proc_read(game->pid, 1, (void *) source + len, buffer + len, __FUNCTION__);
+        ret = proc_read(ndgame.pid, 1, (void *) source + len, buffer + len, __FUNCTION__);
         __rerrv(ret != 1, -1, "ERROR: Failed reading character #%d at 0x%llX when reading string, %s aborting.", len + 1, source, __FUNCTION__);
     }
     while(*(char *) (buffer + (++len - 1)));
@@ -358,7 +358,7 @@ int write_string(void * dest, const char * str)
     
     // Write string to child process' memory
     int ret;
-    ret = proc_write(game->pid, len, (void *) dest, (void *) str, __FUNCTION__);
+    ret = proc_write(ndgame.pid, len, (void *) dest, (void *) str, __FUNCTION__);
     __rerrv(ret != len, -1, "ERROR: Failed writing string %s to 0x%llX, %s aborting.", len, dest, __FUNCTION__);
 
     return len;
@@ -421,8 +421,7 @@ unsigned reverse32(unsigned little)
 
 
 
-unsigned short reverse16(unsigned short little)
-{
+unsigned short reverse16(unsigned short little) {
     __asm__(".intel_syntax noprefix\n"
         "shl edi, 0x10\n"
         "bswap edi\n"
@@ -432,3 +431,67 @@ unsigned short reverse16(unsigned short little)
 
     return 0xDEAD;
 }
+
+
+
+
+
+
+
+// Set the current stack allocator
+void * proc_malloc(size_t amount);
+int proc_clear_args(struct reg * regs);
+int proc_set_args(struct reg * regs, uintptr_t rdi, uintptr_t rsi, uintptr_t rdx, uintptr_t rcx, uintptr_t rbx, uintptr_t r8, uintptr_t r9);
+int proc_call(void * function_address, unsigned long * return_val_ptr, struct reg * pArgs);
+void * pAllocArgsArr[0x10] = {0};
+void PushAllocator(int Allocator) {
+    uintptr_t buf = (uintptr_t) proc_malloc(0x200); // Allocated space is for the args
+    __rerr(buf == -1, "Failed to allocate 0x200 bytes in tracee, unable to change allocator")
+
+    // Write args
+    int ret = write_uint((unsigned *) buf, Allocator);
+    ret |= (write_string((void *) buf + 0x10, __FILE__) == -1);
+    ret |= (write_string((void *) buf + strnlen(__FILE__, 0x200 - 0x40), __FUNCTION__) == -1);
+    
+    
+    struct reg args;
+    // Push stack allocator
+    ret |= proc_set_args(&args, buf, buf + 0x10, (uintptr_t) __LINE__, buf + 0x50, 0, 0, 0);
+    ret |= proc_call((void *) 0x4fa710, nullptr, &args);
+
+
+    //! TODO: Make sure all this isn't pointless, and we can't just free buf here
+    if (ret == 0) {
+        for (int i = 0; i < 0x10; ++i){
+            if (pAllocArgsArr[i] == 0) {
+                pAllocArgsArr[i] = (void *) buf;
+                break;
+            }
+        }
+        return;
+    }
+    
+    free((void *) buf);
+}
+
+
+void PopAllocator() {
+    struct reg args;
+
+    // Pop stack allocator
+    proc_clear_args(&args);
+    proc_call((void *) 0x5eebd0, nullptr, &args);
+
+    for (int i = 0x0F; i >= 0; --i){
+        if (pAllocArgsArr[i] != 0) {
+            free(pAllocArgsArr[i]);
+            pAllocArgsArr[i] = 0;
+            break;
+        }
+    }
+}
+
+
+
+
+

@@ -131,6 +131,7 @@ typedef struct DMENU_Addresses_s
     void * Malloc;       // Malloc
     void * Free;         // Free
     void * LookupSymbol; // Lookup a script symbol via a provided SID
+    void * MProtect;
     
     byte * Novis; // Toggle usage of visibility info (culling)
 
@@ -252,46 +253,6 @@ typedef struct dmenu_menu_s // 0xE0
 
 } dmenu_menu_t;
 
-// typedef struct dmenu_menu_s // 0xE0
-// {
-//     DMENU_Type_t vptr; // Item class vPtr/Virtual Table Pointer
-//     void * unknown_function_ptr; // 0x08 // Always zero
-//     char menu_name_buffer[0x20]; // Default buffer space for the item text, if it fits the buffer. 
-//     char * menu_name; // Pointer to the item's text; usually points to the item_text_buffer, but additional space is allocated and used instead if the string length is > 32. 
-//     dmenu_menu_t * parent_menu;
-//     dmenu_item_t * next_item; // Next item in the regular entries. seems to still be read here, though
-//     const unsigned short horizontal_padding;
-//     const unsigned short vertical_padding;
-//     const unsigned short width;
-//     const unsigned short height;
-//     char unmapped0[0x8];
-//     unsigned long unknown_menu_array_index;
-//     unsigned long menu_variable;
-//     unsigned int on_state_colour;
-//     unsigned int unknown_int;
-//     unsigned int shortcut_info;
-//     void * callback;
-//     unsigned long unmapped2;
-//     char unmapped3[0x8];
-//     dmenu_menu_group_t * menu_group; // Points to the dmenu group entry [0x90] 
-//     unsigned int unmapped4;
-//     int selection_index;
-//     unsigned int item_count; // The amount of items in the root of the menu
-//     unsigned int unk_filter_related_int; // Gets set to zero when removing all filter items
-//     char unknown_bool; // not quite sure exactly what it does yet. I've only got guesses
-//     const char unmapped5[0x7];
-//     dmenu_item_t * first_item; // Points to the first/top item in the menu [0xB0]
-//     unsigned int unmapped6;
-//     char menu_is_open;
-//     char unmapped7[0x3];
-//     unsigned long _filter_contents; // Something filter-related
-//     unsigned int unmapped8;
-//     int on_screen_item_count;
-//     unsigned long unmapped9;
-//     char unmapped10[0x4];
-//     void * unk_stack_thing;
-
-// } dmenu_menu_t;
 
 
 
@@ -332,33 +293,49 @@ typedef struct dmenu_menu_group_s // x >= 0x328
 
 
 
-DMENU_sType_t DMENU_GetBaseType(void * item);
-const char * DMENU_GetTypeAsString(DMENU_Type_t type);
+//#
+//## DMENU Reading
+//#
+DMENU_sType_t  DMENU_GetBaseType(void * item);
+const char *   DMENU_GetTypeAsString(DMENU_Type_t type);
+dmenu_menu_t * DMENU_GetRootMenu(DMENU_MenuGroupIndex_t menu_group_index);
+
+dmenu_item_t * DMENU_FindItem(const char * item_name, dmenu_menu_t * start_menu, char recurse);
+dmenu_menu_t * DMENU_FindMenu(const char * menu_name, dmenu_menu_t * start_menu, char recurse);
+dmenu_item_t * DMENU_FindSubmenu(const char * submenu_name, dmenu_menu_t * start_menu, char recurse);
+
+int DMENU_LoadMenuGroup(const dmenu_menu_group_t * address, dmenu_menu_group_t * menu_group);
+int DMENU_LoadMenu(const dmenu_menu_t * address, dmenu_menu_t * menu);
+int DMENU_LoadItem(const dmenu_item_t * address, dmenu_item_t * item);
 
 
-dmenu_item_t * find_item(const char * item_name, dmenu_menu_t * start_menu, char recurse);
-dmenu_menu_t * find_menu(const char * menu_name, dmenu_menu_t * start_menu, char recurse);
-dmenu_item_t * find_submenu(const char * submenu_name, dmenu_menu_t * start_menu, char recurse);
-
-dmenu_menu_t * get_root_menu(DMENU_MenuGroupIndex_t menu_group_index);
-
-
-int load_menu_group(const dmenu_menu_group_t * address, dmenu_menu_group_t * menu_group);
-int load_menu(const dmenu_menu_t * address, dmenu_menu_t * menu);
-int load_item(const dmenu_item_t * address, dmenu_item_t * item);
-
-
+//#
+//## DMENU Component Creation
+//#
 int DMENU_CreateMenu(dmenu_menu_t * pMenu, const char * MenuName, dmenu_menu_t * pParent, void * Callback, void * MenuVariable);
 int DMENU_CreateItemSubmenu(dmenu_item_t * pItemSubmenu, const char * SubmenuName, dmenu_menu_t * pNewSubmenu, void * CustomEventHandler, void * SubmenuVariable);
 int DMENU_CreateToggleItem(dmenu_item_t * pItem, const char * ItemName, void * ItemVariable, void * ItemAlternateEventHandler);
 int DMENU_CreateExecItem(dmenu_item_t * pItem, const char * ItemName, void * ItemFunction);
 
+
+//#
+//## DMENU Component Creation SHORTHAND
+//#
 int DMENU_FullCreateMenu(dmenu_menu_t * pParent, dmenu_menu_t ** pMenu, const char * MenuName, void * Callback, void * MenuVariable);
 int DMENU_FullCreateItemSubmenu(dmenu_menu_t * pParent, dmenu_item_t ** pItem, const char * ItemName, dmenu_menu_t * pNewSubmenu, void * CustomEventHandler, void * SubmenuVariable);
 int DMENU_FullCreateToggleItem(dmenu_menu_t * pParent, dmenu_item_t ** pItem, const char * ItemName, void * ItemVariable, void * CustomEventHandler);
 int DMENU_FullCreateExecItem(dmenu_menu_t * pParent, dmenu_item_t ** ppItem, const char * ItemName, void * ItemFunction);
 
 
+//#
+//## DMENU Manipulation
+//#
 int AppendItemToParent(dmenu_menu_t * parent_menu, dmenu_item_t * item);
+int PrependItemToParent(dmenu_menu_t * parent_menu, dmenu_item_t * item);
+int InsertItemInParent(dmenu_menu_t * parent_menu, dmenu_item_t * item, const char * target_item_name, char prepend);
 
-int patch_game();
+//## DMENU Reversing Function
+void DMENU_RunReversingChecks();
+
+//## DMENU Patch/Restoration Function
+int ND_PatchGame();

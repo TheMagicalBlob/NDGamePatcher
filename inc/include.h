@@ -50,19 +50,19 @@
 //#
 
 // Do some basic extra debugging processes, as well as prints
-// #define DEBUG
+#define DEBUG 0
 
 // Run whatever debug/test code is present, rather than the main payload code
-// #define TESTS
+#define TESTS 0
 
 // 0: Disabled
 // 1: Basic
 // 2: Detailed
-// 3: Excessive
-#define VERBOSITY 1
+// 3: Excessive (Detailed IO & r/w info)
+#define VERBOSITY 0
 
 // Duplicate all output on the PS5 in a text file at /data/bLog.txt
-// #define LOGFILE
+#define LOGFILE 0
 
 // If undefined, ps5-side notification functions will be stripped
 #define NOTIFY

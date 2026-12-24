@@ -7,6 +7,7 @@ Credits so far:
 - earthonion (told me how to link with other libraries)
 - AlAzif (can't think of anything at the moment, but very likely)
 - LM (force kill process method that works better than sigkill)
+- Idlesauce (sceSystemServiceGetAppIdOfRunningBigApp)
 */
 
 
@@ -36,11 +37,12 @@ extern int sceShellCoreUtilGetAppLaunchedParamString(const uint32_t appid, const
 // File handle for open logfile being saved in console's /data folder
 static int logfile;
 
-static NdGame_t ndgame;
-NdGame_t * game;
+NdGame_t ndgame;
 
+// Number of applied watchpoints in the tracee, active or not
 static int watchpoint_count = 0;
 
+// Used to dispose of the kernel queue on cleanup
 static int* pkqueue;
 
 #define KnownNdExeCount 4
@@ -104,13 +106,10 @@ int echo(const char * string, ...) {
     char msg[kLogOutBufferSize];
     int len = vsnprintf(msg, sizeof(msg) - 2, string, list);
 
-#ifndef TESTS
+#if !TESTS
     klog_printf("%s\n", (char *) msg);
 #else
-    pid_t pid = 0;
-    if (game != NULL) {
-        pid = game->pid;
-    }
+    pid_t pid = ndgame.pid;
 
     kprintf("%d:%d: %s\n", getpid(), pid, (char *) msg);
 
@@ -147,7 +146,7 @@ void notify(const char * message, ...)
 #ifdef NOTIFY
     sceKernelSendNotificationRequest(0, &request, sizeof(request), 0); // Not sure what the first and last arg are for. One may be notification type though
 #endif
-#ifdef DEBUG
+#if DEBUG
     echo("[Notification]: %s\n", request.message);
 #endif
 }
@@ -160,7 +159,7 @@ void notify(const char * message, ...)
 // Log (and optionally format) a message to an active log file on the ps5 at /data/bLog.txt
 void log_message(const char * base_string, ...)
 {
-#ifdef LOGFILE
+#if LOGFILE
     va_list args;
     char message[4000];
 
@@ -444,20 +443,20 @@ static int LoadAppMeta(pid_t pid, app_info_t * app_info)
     echo("Loading NDGame for pid %d", pid);
     #endif
     
-    game->pid = pid;
-    strncpy(game->title_id, app_info->title_id, sizeof(app_info->title_id));
+    ndgame.pid = pid;
+    strncpy(ndgame.title_id, app_info->title_id, sizeof(app_info->title_id));
 
-    int ret = sceShellCoreUtilGetAppLaunchedParamString(app_info->app_id, "TITLE", game->title, sizeof(game->title));
-    __rerrv(ret != 0, 1, "sceShellCoreUtilGetAppLaunchedParamString(%d, %s, 0x%llX, %d) returned error (%d)", ret, app_info->app_id, "TITLE", (char *) game->title, sizeof(game->title))
+    int ret = sceShellCoreUtilGetAppLaunchedParamString(app_info->app_id, "TITLE", ndgame.title, sizeof(ndgame.title));
+    __rerrv(ret != 0, 1, "sceShellCoreUtilGetAppLaunchedParamString(%d, %s, 0x%llX, %d) returned error (%d)", ret, app_info->app_id, "TITLE", (char *) ndgame.title, sizeof(ndgame.title))
 
-    ret = sceShellCoreUtilGetAppLaunchedParamString(app_info->app_id, "CONTENT_VERSION", game->app_ver, sizeof(game->app_ver));
-    __rerrv(ret != 0, 1, "sceShellCoreUtilGetAppLaunchedParamString(%d, %s, 0x%llX, %d) returned error (%d)", ret, app_info->app_id, "CONTENT_VERSION", (char *) game->app_ver, sizeof(game->app_ver))
+    ret = sceShellCoreUtilGetAppLaunchedParamString(app_info->app_id, "CONTENT_VERSION", ndgame.app_ver, sizeof(ndgame.app_ver));
+    __rerrv(ret != 0, 1, "sceShellCoreUtilGetAppLaunchedParamString(%d, %s, 0x%llX, %d) returned error (%d)", ret, app_info->app_id, "CONTENT_VERSION", (char *) ndgame.app_ver, sizeof(ndgame.app_ver))
     
     echo("app ver");
-    if (!*(char *) game->app_ver) // Read legacy app parameter name (for PS4 applications)
+    if (!*(char *) ndgame.app_ver) // Read legacy app parameter name (for PS4 applications)
     {
-        ret = sceShellCoreUtilGetAppLaunchedParamString(app_info->app_id, "APP_VER", game->app_ver, sizeof(game->app_ver));
-        __rerrv(ret != 0, 1, "sceShellCoreUtilGetAppLaunchedParamString(%d, %s, 0x%llX, %d) returned error (%d)", ret, app_info->app_id, "APP_VER", (char *) game->app_ver, sizeof(game->app_ver))
+        ret = sceShellCoreUtilGetAppLaunchedParamString(app_info->app_id, "APP_VER", ndgame.app_ver, sizeof(ndgame.app_ver));
+        __rerrv(ret != 0, 1, "sceShellCoreUtilGetAppLaunchedParamString(%d, %s, 0x%llX, %d) returned error (%d)", ret, app_info->app_id, "APP_VER", (char *) ndgame.app_ver, sizeof(ndgame.app_ver))
     }
     echo("ret");
 
@@ -557,7 +556,7 @@ static pid_t WaitForAppLaunch(int kqueue)
 
 static int TraceGame(pid_t pid)
 {
-    bzero(game, sizeof(NdGame_t));
+    bzero(&ndgame, sizeof(NdGame_t));
 
     // Read and check Title ID
     app_info_t app_info;
@@ -574,8 +573,8 @@ static int TraceGame(pid_t pid)
         
         
         //# Load support table
-        int supportTableIndex = GetSupportTableIndex(game_id, encode_sid(game->app_ver));
-        __rerrv(supportTableIndex == -1, 1, "Unknown game or unsupported version; waiting for next bigapp. [Title ID: %s, App Version: %s]", game->title_id, game->app_ver)
+        int supportTableIndex = GetSupportTableIndex(game_id, encode_sid(ndgame.app_ver));
+        __rerrv(supportTableIndex == -1, 1, "Unknown game or unsupported version; waiting for next bigapp. [Title ID: %s, App Version: %s]", ndgame.title_id, ndgame.app_ver)
 
 
         // Attach to new game process
@@ -588,10 +587,10 @@ static int TraceGame(pid_t pid)
 
         //! TODO: Update hardcoded addresses to have a zero base address, updating them on NdGame_t init with the process' base address
         // Check for intended base address
-        game->BaseAddress = kernel_dynlib_mapbase_addr(game->pid, 0);
-        game->Entry = (void *) kernel_dynlib_entry_addr(game->pid, 0);
+        ndgame.BaseAddress = kernel_dynlib_mapbase_addr(ndgame.pid, 0);
+        ndgame.Entry = (void *) kernel_dynlib_entry_addr(ndgame.pid, 0);
 
-        game->game_id = game_id;
+        ndgame.game_id = game_id;
         ret = LoadSupportTable(supportTableIndex);
         if (ret) {
             notify("Failed to initialize payload after attaching to process, see logs.\nAborting payload.");
@@ -600,25 +599,23 @@ static int TraceGame(pid_t pid)
 
 
 
+        #if DEBUG | TESTS
         notify(
             "Attached to game process. (pid %d)\n"
             "Title ID: %s (%s)\n"
             "App Version: %s\n"
             "Title: %s\n\n"
-            #ifdef TESTS
             "Base Address: 0x%llX\n"
             "Entry: 0x%llX\n"
-            #endif
 
             ,pid,
-            game->title_id, game->game_id == T2R ? "T2R" : "T1x",
-            game->app_ver,
-            game->title
-            #ifdef TESTS
-            ,game->BaseAddress,
-            game->Entry
-            #endif
+            ndgame.title_id, ndgame.game_id == T2R ? "T2R" : "T1x",
+            ndgame.app_ver,
+            ndgame.title
+            ,ndgame.BaseAddress,
+            ndgame.Entry
         );
+        #endif
 
         return ret;
     }
@@ -640,7 +637,7 @@ static void WaitForAppExit(int q) {
     struct kevent ev1;
     struct kevent ev2;
     
-    EV_SET(&ev1, game->pid, EVFILT_PROC, EV_ADD | EV_CLEAR, NOTE_EXIT, 0, nullptr);
+    EV_SET(&ev1, ndgame.pid, EVFILT_PROC, EV_ADD | EV_CLEAR, NOTE_EXIT, 0, nullptr);
 
     ret = kevent(q, &ev1, 1, nullptr, 0, NULL);
     if (ret == -1) {
@@ -651,7 +648,7 @@ static void WaitForAppExit(int q) {
 
 
     #if VERBOSITY > 0
-    echo("Waiting for %d to exit", game->pid);
+    echo("Waiting for %d to exit", ndgame.pid);
     #endif
 
     while(1) {
@@ -662,8 +659,8 @@ static void WaitForAppExit(int q) {
         __err(ret == -1, "kevent error when waiting for app exit")
 
         if (ev2.fflags & NOTE_EXIT) {
-            echo("Patched game process exited (%d, %s:%s)\n", ev2.ident, game->title_id, game->app_ver);
-            game->pid = 0;
+            echo("Patched game process exited (%d, %s:%s)\n", ev2.ident, ndgame.title_id, ndgame.app_ver);
+            ndgame.pid = 0;
             return;
         }
     }
@@ -691,22 +688,21 @@ void cleanup()
 {
     echo("\n==================================\n| DMenu Payload Exiting... (%d) |\n==================================", getpid());
 
-    if (game != 0 && game->pid && sceSystemServiceGetAppIdOfRunningBigApp() > 0)
+    if (ndgame.pid && sceSystemServiceGetAppIdOfRunningBigApp() > 0)
     {
         if (proc_stop()) {
-            echo("Unable to suspend process %d", game->pid);
+            echo("Unable to suspend process %d", ndgame.pid);
         }
         proc_wait(false);
         
         if (*get_watchpoint_count())
         {
-            echo("Clearing watchpoints and detaching from process %d", game->pid);
+            echo("Clearing watchpoints and detaching from process %d", ndgame.pid);
             clear_watchpoint(-1);
         }
 
         detach(__FUNCTION__);
     }
-    echo("game (0x%llX) || game->pid == 0");
 
 
     if (logfile) {
@@ -729,11 +725,14 @@ void cleanup()
 
 
 
-#ifdef TESTS
+#if TESTS
 //### Testing shit
 static int debug_misc()
 {
-    DumpSupportTable();
+    // DumpSupportTable();
+    
+
+
 
     // break from main loop on return if true
     return 1;
@@ -748,7 +747,7 @@ static int start()
 {    
     int ret;
     // Make sure novis is present
-    ret = patch_game();
+    ret = ND_PatchGame();
 
     return ret == 1;
 }
@@ -811,7 +810,7 @@ int main() {
         }
 
         
-#ifdef DEBUG
+#if DEBUG
         exit(0);
 #endif
         return 0;
@@ -864,7 +863,6 @@ int main() {
     //#
     //## Payload init / wait for child
     //#
-    game = &ndgame;
     watchpoint_count = 0;
 
     pid_t pid = CheckForExistingApp();
@@ -882,9 +880,8 @@ int main() {
         // Attach and initialize the game process if it's title id returns a known Game ID
         ret = TraceGame(pid);
         __errg(ret != 0, _exit, "Unhandled error tracing game process, aborting payload.");
-        if (game->game_id != NONE)
-        {
-#ifdef TESTS
+        if (ndgame.game_id != NONE) {
+#if TESTS
             //#
             //## Payload DEBUG START
             //#

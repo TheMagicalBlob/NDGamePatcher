@@ -3,7 +3,7 @@
 //## DMenu-related .elf Addresses, as well as some miscellaneous functions
 //# (assumes a base address of 0x400000)
 
-extern NdGame_t * game;
+extern NdGame_t ndgame;
 
 struct DMENU_types_t;
 struct dmenu_menu_group_t;
@@ -59,6 +59,7 @@ static const suppport_table_t TitleSupportTable[] =
             .Free          = (void *) 0x02a8f680,
             .Malloc        = (void *) 0x02a8f690,
             .LookupSymbol  = (void *) 0x051c0c0,
+            .MProtect      = (void *) 0x2a906e0,
 
             .Novis = (byte *) 0x70cc124
         },
@@ -94,6 +95,7 @@ static const suppport_table_t TitleSupportTable[] =
             .Free          = (void *) 0x02a8f680,
             .Malloc        = (void *) 0x02a8f690,
             .LookupSymbol  = (void *) 0x051c0c0,
+            .MProtect      = (void *) 0x2a906e0,
 
             .Novis = (byte *) 0x70cc124
         },
@@ -169,6 +171,7 @@ static const suppport_table_t TitleSupportTable[] =
             .Free          = (void *) 0x30ed250,
             .Malloc        = (void *) 0x30ed260,
             .LookupSymbol  = (void *) 0x9a9150,
+            .MProtect      = (void *) 0x30ee1f0,
         
             .Novis = (byte *) 0x3a10794
              
@@ -264,9 +267,9 @@ int LoadSupportTable(int TableIndex)
 
     __rerrv(table.DevMenu == nullptr || table.QuickMenu == nullptr || table.FavoritesMenu == nullptr, 1, "One or more of the menu group pointers was unset, unable to proceed.")
     
-    game->Types = table.Types;
-    game->EventHandlers = table.Handlers;
-    game->Addrs = table.Addrs;
+    ndgame.Types = table.Types;
+    ndgame.EventHandlers = table.Handlers;
+    ndgame.Addrs = table.Addrs;
 
 
     int wp_index = *get_watchpoint_count();
@@ -281,9 +284,9 @@ int LoadSupportTable(int TableIndex)
     
 
     // Load the menu group pointers
-    game->DevMenu       = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.DevMenu);
-    game->QuickMenu     = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.QuickMenu);
-    game->FavoritesMenu = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.FavoritesMenu);
+    ndgame.DevMenu       = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.DevMenu);
+    ndgame.QuickMenu     = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.QuickMenu);
+    ndgame.FavoritesMenu = (dmenu_menu_group_t *) read_ulong((unsigned long *) table.FavoritesMenu);
 
     return errno != 0;
 }

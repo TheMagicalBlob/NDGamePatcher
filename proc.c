@@ -2,7 +2,7 @@
 #include "inc/memory.h"
 #include "inc/dmenu.h"
 
-extern NdGame_t * game;
+extern NdGame_t ndgame;
 
 
 
@@ -54,7 +54,7 @@ int attach(pid_t pid)
         }
     }
     
-    game->pid = pid;
+    ndgame.pid = pid;
     echo("Attached to pid %d", pid);
     return ret;
 }
@@ -70,25 +70,25 @@ pid_t proc_wait(int wait);
 // //!
 int detach(const char * from)
 {
-    if (game->pid < 1)
+    if (ndgame.pid < 1)
     {
-        echo("%s: Invalid pid provided (%d).", __FUNCTION__, game->pid);
+        echo("%s: Invalid pid provided (%d).", __FUNCTION__, ndgame.pid);
         return 1;
     }
     int ret;
     pid_t pid;
 
-    echo("Detaching from process %d (%s)", game->pid, from);
+    echo("Detaching from process %d (%s)", ndgame.pid, from);
 
 
-    pid = game->pid;
+    pid = ndgame.pid;
 
 
     kill(pid, SIGSTOP);
     
     ret = proc_wait(false);
     __err(ret == -1, "Error waiting for process, but we're exiting anyway");
-    bzero(game, sizeof(NdGame_t));
+    bzero(&ndgame, sizeof(NdGame_t));
 
 
     ret = ptrace(PT_DETACH, pid, 0, 0);
@@ -116,12 +116,12 @@ pid_t proc_wait(int wait)
     if (!wait) {
         options |= WNOHANG; // Add NoHang option to avoid hanging
 #if VERBOSITY > 1
-        echo("Waiting for pid %d w/ NOHANG", game->pid);
+        echo("Waiting for pid %d w/ NOHANG", ndgame.pid);
 #endif
     }
 #if VERBOSITY > 1
     else{
-        echo("Waiting for pid %d.", game->pid);
+        echo("Waiting for pid %d.", ndgame.pid);
     }
 #endif
     
@@ -129,7 +129,7 @@ pid_t proc_wait(int wait)
     // Wait for a child like EDP at the mall
     errno = 0;
     pid_t returned_pid;
-    returned_pid = waitpid(game->pid, &game->status, options); // WTRAPPED and WEXITED are set implicitly for waitpid, but meh
+    returned_pid = waitpid(ndgame.pid, &ndgame.status, options); // WTRAPPED and WEXITED are set implicitly for waitpid, but meh
     __rerrv(returned_pid == -1, -1, "waipid returned error: %s", strerror(errno));
     
     
@@ -145,36 +145,36 @@ pid_t proc_wait(int wait)
     
 
 #if VERBOSITY > 1
-    echo("Process %d stopped with status: 0x%llX.", returned_pid, game->status);
+    echo("Process %d stopped with status: 0x%llX.", returned_pid, ndgame.status);
 
     // Get process' status once it has stopped
-    if (WIFEXITED(game->status))
+    if (WIFEXITED(ndgame.status))
     {
-        echo("Exited (sig %d)", WEXITSTATUS(game->status));
+        echo("Exited (sig %d)", WEXITSTATUS(ndgame.status));
     }
-    else if(WIFCONTINUED(game->status))
+    else if(WIFCONTINUED(ndgame.status))
     {
         echo("Continued (how? we're not even using WCONTINUED)");
     }
-    else if (WIFSIGNALED(game->status))
+    else if (WIFSIGNALED(ndgame.status))
     {
-        if (WCOREDUMP(game->status))
+        if (WCOREDUMP(ndgame.status))
         {
-            echo("Signaled w/ coredump (sig: %d)", WTERMSIG(game->status));
+            echo("Signaled w/ coredump (sig: %d)", WTERMSIG(ndgame.status));
         }
         else{
-            echo("Signaled (sig: %d)", WTERMSIG(game->status));
+            echo("Signaled (sig: %d)", WTERMSIG(ndgame.status));
         }
     }
-    else if (WIFSTOPPED(game->status))
+    else if (WIFSTOPPED(ndgame.status))
     {
 
-        if (WSTOPSIG(game->status) == 11)
+        if (WSTOPSIG(ndgame.status) == 11)
         {
             echo("SEGMENTATION FAULT");
         }
         else{
-            echo("Stopped (sig: %d)", WSTOPSIG(game->status));
+            echo("Stopped (sig: %d)", WSTOPSIG(ndgame.status));
         }
     }
 #endif
@@ -187,8 +187,8 @@ pid_t proc_wait(int wait)
     int ret;
     errno = 0;
     struct ptrace_lwpinfo thread_info;
-    ret = ptrace(PT_LWPINFO, game->pid, (caddr_t) &thread_info, sizeof(struct ptrace_lwpinfo));
-    __rerrv(ret != 0, -1, "Unable to get lwp info for stopped process in pid %d", game->pid)
+    ret = ptrace(PT_LWPINFO, ndgame.pid, (caddr_t) &thread_info, sizeof(struct ptrace_lwpinfo));
+    __rerrv(ret != 0, -1, "Unable to get lwp info for stopped process in pid %d", ndgame.pid)
 
 #if VERBOSITY > 1
     echo("Thread that stopped / terminated: %s (%d:%d)", thread_info.pl_tdname, returned_pid, thread_info.pl_child_pid);
@@ -209,7 +209,7 @@ static int proc_resume_threads()
     int ret;
     int thread_count;
     pid_t pid;
-    pid = game->pid;
+    pid = ndgame.pid;
     lwpid_t * threads;
 
 #if VERBOSITY > 1
@@ -264,7 +264,7 @@ static int proc_suspend_threads()
     errno = 0;
 
     pid_t pid;
-    pid = game->pid;
+    pid = ndgame.pid;
     echo("Suspending all threads in process %d", pid);
 
 
@@ -325,19 +325,19 @@ _ret:
 int proc_continue()
 {
     #if VERBOSITY > 1
-    echo("Continuing %d", game->pid);
+    echo("Continuing %d", ndgame.pid);
     #endif
 
     int ret;
-    ret = ptrace(PT_CONTINUE, game->pid, (caddr_t) 1, SIGCONT);
+    ret = ptrace(PT_CONTINUE, ndgame.pid, (caddr_t) 1, SIGCONT);
     if (ret)
     {
         echo("ERROR:\n# PT_CONTINUE failed with code %d (%s)", ret, strerror(ret));
         __err(1, (char *) nullptr);
     }
 
-    // ret = proc_resume_threads(game->pid);
-    // __err(ret != 0, "proc_resume_threads failed (pid: %d)", game->pid));
+    // ret = proc_resume_threads(ndgame.pid);
+    // __err(ret != 0, "proc_resume_threads failed (pid: %d)", ndgame.pid));
     return ret != 0;
 }
 
@@ -347,15 +347,15 @@ int proc_continue()
 int proc_stop()
 {
     #if VERBOSITY > 1
-    echo("Stopping %d", game->pid);
+    echo("Stopping %d", ndgame.pid);
     #endif
 
     int ret;
-    ret = kill(game->pid, SIGSTOP);
-    __err(ret != 0, "kill(%d, SIGSTOP) failed", game->pid);
+    ret = kill(ndgame.pid, SIGSTOP);
+    __err(ret != 0, "kill(%d, SIGSTOP) failed", ndgame.pid);
 
-    // ret = proc_suspend_threads(game->pid);
-    // __err(ret != 0, "proc_suspend_threads failed (pid: %d)", game->pid));
+    // ret = proc_suspend_threads(ndgame.pid);
+    // __err(ret != 0, "proc_suspend_threads failed (pid: %d)", ndgame.pid));
     return ret != 0;
 }
 
@@ -368,7 +368,7 @@ int proc_stop()
 int proc_get_regs(struct reg * regs)
 {
     int ret;
-    ret = ptrace(PT_GETREGS, game->pid, (caddr_t) regs, 0);
+    ret = ptrace(PT_GETREGS, ndgame.pid, (caddr_t) regs, 0);
 
     __rerrv(ret != 0, 1, "PT_GETREGS failed with code %d (%s)", ret, strerror(ret));
 
@@ -393,7 +393,7 @@ int proc_get_regs(struct reg * regs)
 
 int proc_set_regs(struct reg * regs)
 {
-    int ret = ptrace(PT_SETREGS, game->pid, (caddr_t) regs, 0);
+    int ret = ptrace(PT_SETREGS, ndgame.pid, (caddr_t) regs, 0);
     __rerrv(ret != 0, 1, "PT_SETREGS failed with code %d (%s)\n", ret, strerror(ret));
     
     
@@ -418,7 +418,7 @@ int proc_set_regs(struct reg * regs)
 
 int proc_get_dbregs(struct dbreg * dbregs)
 {
-    int ret = ptrace(PT_GETDBREGS, game->pid, (caddr_t) dbregs, 0);
+    int ret = ptrace(PT_GETDBREGS, ndgame.pid, (caddr_t) dbregs, 0);
     __rerrv(ret != 0, 1, "PT_GETDBREGS failed with code %d (%s)\n", ret, strerror(ret));
 
     return 0;
@@ -427,7 +427,7 @@ int proc_get_dbregs(struct dbreg * dbregs)
 
 int proc_set_dbregs(struct dbreg * dbregs)
 {
-    int ret = ptrace(PT_SETDBREGS, game->pid, (caddr_t) dbregs, 0);
+    int ret = ptrace(PT_SETDBREGS, ndgame.pid, (caddr_t) dbregs, 0);
     __rerrv(ret != 0, 1, "PT_SETDBREGS failed with code %d (%s)\n", ret, strerror(ret));
     
     return 0;
@@ -440,8 +440,8 @@ int proc_set_dbregs(struct dbreg * dbregs)
 
 
 //! TODO: Replace these
-static struct dbreg regs;
-static struct ptrace_lwpinfo lwpinfo;
+static struct dbreg wp_regs;
+static struct ptrace_lwpinfo wp_lwpinfo;
 int set_watchpoint(short index, void * address, int wp_type, int wp_len)
 {
     lwpid_t * lwpid_list;
@@ -460,7 +460,7 @@ int set_watchpoint(short index, void * address, int wp_type, int wp_len)
 
 
     // Get the current number of threads in the game process
-    pid_t pid = game->pid;
+    pid_t pid = ndgame.pid;
     thread_count = ptrace(PT_GETNUMLWPS, pid, null, 0);
     __rerrv(thread_count == -1, 1, "PT_GETNUMLWPS failed. Aborting watchpoint creation")
     __rerrv(thread_count < 1, 1, "PT_GETNUMLWPS returned invalid number of threads. Aborting watchpoint creation. (%d)", thread_count)
@@ -476,27 +476,27 @@ int set_watchpoint(short index, void * address, int wp_type, int wp_len)
     
 
     // Get the current debug register values to avoid overwriting other watchpoints
-    ret = ptrace(PT_GETDBREGS, pid, (caddr_t) &regs, 0);
+    ret = ptrace(PT_GETDBREGS, pid, (caddr_t) &wp_regs, 0);
     __errg(ret != 0, _retErr, "PT_GETDBREGS failed with code %d (%s)", ret, strerror(ret))
 
 
     
     // Set watch address
-    regs.dr[index] = (uintptr_t) address;
+    wp_regs.dr[index] = (uintptr_t) address;
 
     // idk what to do with DR6 at the moment, fairly sure it's written to with information on the breakpoint after it's hit
-    regs.dr[6] = 0;
+    wp_regs.dr[6] = 0;
 
     // Set breakpoint flags
-    regs.dr[7] &= ~DBREG_DR7_MASK(0);
-    regs.dr[7] = 0x0000000000000700; // exact breakpoint enable for LE & GE
-    // regs.dr[7] |= (3 << 8); // exact breakpoint enable for LE & GE
+    wp_regs.dr[7] &= ~DBREG_DR7_MASK(0);
+    wp_regs.dr[7] = 0x0000000000000700; // exact breakpoint enable for LE & GE
+    // wp_regs.dr[7] |= (3 << 8); // exact breakpoint enable for LE & GE
     
 
     wp_count = get_watchpoint_count();
     if (address)
     {
-        regs.dr[7] |= DBREG_DR7_SET(index, wp_len, wp_type, DBREG_DR7_LOCAL_ENABLE | DBREG_DR7_GLOBAL_ENABLE);  // len=4 => DBREG_DR7_LEN_4 (macro encodes bits)
+        wp_regs.dr[7] |= DBREG_DR7_SET(index, wp_len, wp_type, DBREG_DR7_LOCAL_ENABLE | DBREG_DR7_GLOBAL_ENABLE);  // len=4 => DBREG_DR7_LEN_4 (macro encodes bits)
         (*wp_count)++;
 
         #if VERBOSITY > 1
@@ -504,7 +504,7 @@ int set_watchpoint(short index, void * address, int wp_type, int wp_len)
         #endif
     }
     else {
-        regs.dr[7] |= DBREG_DR7_SET(index, 0, 0, 0);
+        wp_regs.dr[7] |= DBREG_DR7_SET(index, 0, 0, 0);
         (*wp_count)--;
 
         #if VERBOSITY > 1
@@ -520,14 +520,14 @@ int set_watchpoint(short index, void * address, int wp_type, int wp_len)
         if (0) // (address)
         {
             // Print thread names for shits and giggles (making sure the lwpinfo struct is all good)
-            ret = ptrace(PT_LWPINFO, lwpid_list[i], (caddr_t) &lwpinfo, sizeof(struct ptrace_lwpinfo));
+            ret = ptrace(PT_LWPINFO, lwpid_list[i], (caddr_t) &wp_lwpinfo, sizeof(struct ptrace_lwpinfo));
             __errg(ret != 0, _retErr, "PT_LWPINFO failed with code (%s) %d", strerror(ret), ret)
 
-            echo(lwpinfo.pl_tdname);
+            echo(wp_lwpinfo.pl_tdname);
         }
 
 
-        ret = ptrace(PT_SETDBREGS, lwpid_list[i], (caddr_t) &regs, 0);
+        ret = ptrace(PT_SETDBREGS, lwpid_list[i], (caddr_t) &wp_regs, 0);
         __errg(ret != 0, _retErr, "PT_SETDBREGS failed with code (%s) %d", strerror(ret), ret)
     }
     
@@ -553,7 +553,7 @@ int clear_watchpoint(short index)
         return 1;
     }
     pid_t pid;
-    pid = game->pid;
+    pid = ndgame.pid;
     if (pid < 1)
     {
         echo("ERROR\nclear_watchpoint(): Invalid pid provided. (%d)", pid);
@@ -653,19 +653,9 @@ int proc_set_args(struct reg * regs, uintptr_t rdi, uintptr_t rsi, uintptr_t rdx
 
 
 // Setup a function call at the specified function_address in the tracee.
-int proc_call(void * function_address, unsigned long * return_val_ptr, struct reg * arg_regs)
+int proc_call(void * function_address, unsigned long * return_val_ptr, struct reg * pArgs)
 {
-    if (function_address == 0)
-    {
-        echo("ERROR: Null address provided for function.");
-        return 1;
-    }
-
-    
-    //! I guess we can't actually read from that address? Can we only read after the header?
-    // int ret;
-    // ret = read_byte((void *) 0x400000);
-    // __rerrv(ret != 0xCC, errmsg, 1);
+    __rerrv(function_address == 0, 1, "Null address provided for function call")
     
 
     // Back the regisers up
@@ -676,23 +666,25 @@ int proc_call(void * function_address, unsigned long * return_val_ptr, struct re
     
     
     // Default to current register values
-    if (!arg_regs)
-    {
+    struct reg arg_regs = {0};
+    if (!pArgs) {
+        //! test me (I vaguely recall it being borked)
         echo("No args provided, using og_registers");
-        arg_regs = &og_registers;
+        __rerrv(memcpy(&arg_regs, &og_registers, sizeof(struct reg)), 1, "memcpy returned error status when copying original register values to the call args");
+        pArgs = &arg_regs;
     }
     
     
     
 
     // Set return address
-    ret = write_ulong((void *) (arg_regs->r_rsp -= 8), (unsigned long) 0x400000);
+    ret = write_ulong((void *) (pArgs->r_rsp -= 8), (unsigned long) 0x400000);
     __rerrv(ret != 0, 1, "Failed setting return address, aborting function call");
     
     // Set next instruction address
-    arg_regs->r_rip = (critical_t) function_address;
+    pArgs->r_rip = (critical_t) function_address;
     
-    __rerrv(proc_set_regs(arg_regs), 1, "Failed setting new register values, aborting function call.");
+    __rerrv(proc_set_regs(pArgs), 1, "Failed setting new register values, aborting function call.");
 
     
     
@@ -700,14 +692,13 @@ int proc_call(void * function_address, unsigned long * return_val_ptr, struct re
     // Resume execution until the function returns, hitting the breakpoint present at the start of every ps5 elf
     struct reg return_regs;
     __errg(proc_continue(), _return, "proc_continue returned failure status, subsequent errors likely.");
-
     __errg(proc_wait(true) == -1, _return, "proc_wait returned error status when wiating for setup function call to return, subsequent errors likely.");
-
+    
     __errg(proc_get_regs(&return_regs), _return, "Failed to read new register values after function returned/stopped");
-
     if (return_regs.r_rip != 0x400001)
     {
         //! TODO: Get additional information about the stop (at least the signal that caused it)
+        #if VERBOSITY > 1
         echo("# Registers (READ):");
         echo("# rax: %llX  rbx: %llX", return_regs.r_rax, return_regs.r_rbx);
         echo("# rcx: %llX  rdx: %llX", return_regs.r_rcx, return_regs.r_rdx);
@@ -720,7 +711,8 @@ int proc_call(void * function_address, unsigned long * return_val_ptr, struct re
         echo("# rip: %llX  eflags: %llX", return_regs.r_rip, return_regs.r_rflags);
         echo("# trapno:  %llX  err: %d", return_regs.r_trapno, return_regs.r_err);
         echo("");
-        
+        #endif
+
         __errg(return_regs.r_rip != 0x400001, _return, "Process stopped before returning from call to 0x%llX. (Next instruction when stopped: 0x%llX)", function_address, return_regs.r_rip);
     }
 
@@ -763,14 +755,14 @@ void * proc_malloc(size_t amount)
 
 
     // set malloc arguments
-    __rerrv(proc_set_args(&regs, amount, 0, 0, 0, 0, 0, 0), nullptr, "Failed to set args for proceeding function call to tracee's malloc function (0x%llX).", game->Addrs.Malloc)
+    __rerrv(proc_set_args(&regs, amount, 0, 0, 0, 0, 0, 0), nullptr, "Failed to set args for proceeding function call to tracee's malloc function (0x%llX).", ndgame.Addrs.Malloc)
     
-    #if VERBOSITY > 1
+    #if VERBOSITY > 2
     echo("Allocating 0x%lX bytes in tracee", amount);
     #endif
     
     // call malloc
-    __rerrv(proc_call(game->Addrs.Malloc, (unsigned long *) &mem, &regs), nullptr, "Call to tracee's malloc function (0x%llX) failed", game->Addrs.Malloc)
+    __rerrv(proc_call(ndgame.Addrs.Malloc, (unsigned long *) &mem, &regs) != 0, nullptr, "Call to tracee's malloc function (0x%llX) failed", ndgame.Addrs.Malloc)
 
     return mem;
 }
@@ -783,15 +775,31 @@ int proc_free(void * allocated_mem)
     struct reg regs; // Register struct for call args
 
     // set free arguments
-    __rerrv(proc_set_args(&regs, (uintptr_t) allocated_mem, 0, 0, 0, 0, 0, 0), 1, "Failed to set args for proceeding function call to tracee's free function (0x%llX).", game->Addrs.Free);
+    __rerrv(proc_set_args(&regs, (uintptr_t) allocated_mem, 0, 0, 0, 0, 0, 0), 1, "Failed to set args for proceeding function call to tracee's free function (0x%llX).", ndgame.Addrs.Free);
 
-    #if VERBOSITY > 1
+    #if VERBOSITY > 2
     echo("Freeing allocated memory in tracee at 0x%llX", allocated_mem);
     #endif
     
     // Call free
-    __rerrv(proc_call((void *) game->Addrs.Free, NULL, &regs), 1, "Call to tracee's free function (0x%llX) failed", game->Addrs.Free)
+    __rerrv(proc_call((void *) ndgame.Addrs.Free, NULL, &regs) != 0, 1, "Call to tracee's free function (0x%llX) failed", ndgame.Addrs.Free)
     
     return 0;
 }
+
+
+int proc_mprotect(void * region, size_t length) {
+
+    struct reg args;
+    __rerrv(proc_set_args(&args, (uintptr_t) region, 0, 0, 0, 0, 0, 0), 1, "Failed to set args for proceeding function call to tracee's mprotect function (0x%llX).", ndgame.Addrs.MProtect);
+
+    #if VERBOSITY > 2
+    echo("Freeing allocated memory in tracee at 0x%llX", allocated_mem);
+    #endif
+
+    __rerrv(proc_call((void *) ndgame.Addrs.MProtect, NULL, &args) != 0, 1, "Call to tracee's mprotect function (0x%llX) failed", ndgame.Addrs.Free)
+
+    return 0;
+}
+
 

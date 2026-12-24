@@ -2,7 +2,7 @@
 #include "inc/dmenu.h"
 #include "inc/memory.h"
 
-extern NdGame_t * game;
+extern NdGame_t ndgame;
 
 // Replace any characters in Input that are invalid as C variable names with an underscore
 static void RemoveInvalidCharacters(char Input[])
@@ -63,20 +63,19 @@ void DumpMiscComponentInfo() {
     //#
     //## Basic null checks
     //#
-    __rerr(game == 0, "NDGame was null");
-    __rerr(game->DevMenu == 0, "Dev Menu group pointer was null")
+    __rerr(ndgame.DevMenu == 0, "Dev Menu group pointer was null")
 
     //# Load menu group
     dmenu_menu_group_t menuGroup;
-    load_menu_group(game->DevMenu, &menuGroup);
-    __rerr(menuGroup.root_menu == 0, "Provided menu group at 0x%llX has no menus.", game->DevMenu);
+    DMENU_LoadMenuGroup(ndgame.DevMenu, &menuGroup);
+    __rerr(menuGroup.root_menu == 0, "Provided menu group at 0x%llX has no menus.", ndgame.DevMenu);
 
     //# Read menu group name, and bitch if that fails
     char MenuGroupName[0x40] = {"Error"};
     __rerr(read_string((const char *) menuGroup.name, MenuGroupName) == -1, "Failed to read menu group name before dumping dmenu component types, aborting.");
 
     //# In case we haven't finished reversing the current game enough to have DMENU component subclass types saved
-    __rerr(game->Types.DMENU_Types_ItemSubmenu == nullptr || game->Types.DMENU_Types_Menu == nullptr, "Support table for the current game has not been fully set. Cannot proceed with dumper.")
+    __rerr(ndgame.Types.DMENU_Types_ItemSubmenu == nullptr || ndgame.Types.DMENU_Types_Menu == nullptr, "Support table for the current game has not been fully set. Cannot proceed with dumper.")
     
     
 
@@ -218,7 +217,7 @@ void DumpMiscComponentInfo() {
         if (nextIsMenu)
         {
             bzero(&menu, sizeof(menu));
-            load_menu(pItem, &menu);
+            DMENU_LoadMenu(pItem, &menu);
 
             if (newItem && pCurrComponent != nullptr)
             {
@@ -233,7 +232,7 @@ void DumpMiscComponentInfo() {
         }
         else {
             bzero(&item, sizeof(item));
-            load_item(pItem, &item);
+            DMENU_LoadItem(pItem, &item);
 
             if (newItem && pCurrComponent != nullptr)
             {
@@ -399,27 +398,27 @@ static char GuessItemTypeFromCommonName(DMENU_Type_t Type, const char * ItemName
 
     typeCheck_t TypeChecks[DMENU_ComponentTypeCount] =
     {
-        { Draw_World_Axes, "ToggleItem", &game->Types.DMENU_Types_ToggleItem },
-        { Separator, "SeparatorItem", &game->Types.DMENU_Types_SeparatorItem },
-        { FPS_Display_Mode, "StringListItem", &game->Types.DMENU_Types_StringListItem },
-        { Msg_Con_Left_Pad, "DecimalItem", &game->Types.DMENU_Types_DecimalItem },
-        { Msg_Con_Scale, "FloatItem", &game->Types.DMENU_Types_FloatItem },
-        { Clear_Msg_Con_Persistent, "ExecItem", &game->Types.DMENU_Types_ExecItem },
-        { User, "UserItem", &game->Types.DMENU_Types_UserItem },
-        { Set_Allocation_Diff_Detection_Marker, "AltExecItem", &game->Types.DMENU_Types_AltExecItem },
-        { Timer0_HH_MM_SS_UU, "TimerItem", &game->Types.DMENU_Types_TimerItem },
-        { Give_Player_Weapon, "DynMenu", &game->Types.DMENU_Types_DynMenu },
-        { Player_Weapon_Upgrades, "WeaponUpgradesMenu", &game->Types.DMENU_Types_WeaponUpgradesMenu },
-        { Jackson, "StringItem", &game->Types.DMENU_Types_StringItem },
-        { PROLOGUE, "StringItem", &game->Types.DMENU_Types_StringItem },
-        { main_menu___, "TaskItemSubmenu", &game->Types.DMENU_Types_TaskItemSubmenu },
-        { home___, "TaskItemSubmenu", &game->Types.DMENU_Types_TaskItemSubmenu },
-        { efg_guitar_flashback___, "SubnodeTaskItemSubmenu", &game->Types.DMENU_Types_SubnodeTaskItemSubmenu },
-        { mil_street_start_alley___, "SubnodeTaskItemSubmenu", &game->Types.DMENU_Types_SubnodeTaskItemSubmenu },
-        { ndi, "TaskItem", &game->Types.DMENU_Types_TaskItem },
-        { mil_street_see_scan, "TaskItem", &game->Types.DMENU_Types_TaskItem },
-        { Play_next_task, "CheckpointItem", &game->Types.DMENU_Types_CheckpointItem },
-        { Re_play_last_selected_task_10, "TaskHistoryItem", &game->Types.DMENU_Types_TaskHistoryItem },
+        { Draw_World_Axes, "ToggleItem", &ndgame.Types.DMENU_Types_ToggleItem },
+        { Separator, "SeparatorItem", &ndgame.Types.DMENU_Types_SeparatorItem },
+        { FPS_Display_Mode, "StringListItem", &ndgame.Types.DMENU_Types_StringListItem },
+        { Msg_Con_Left_Pad, "DecimalItem", &ndgame.Types.DMENU_Types_DecimalItem },
+        { Msg_Con_Scale, "FloatItem", &ndgame.Types.DMENU_Types_FloatItem },
+        { Clear_Msg_Con_Persistent, "ExecItem", &ndgame.Types.DMENU_Types_ExecItem },
+        { User, "UserItem", &ndgame.Types.DMENU_Types_UserItem },
+        { Set_Allocation_Diff_Detection_Marker, "AltExecItem", &ndgame.Types.DMENU_Types_AltExecItem },
+        { Timer0_HH_MM_SS_UU, "TimerItem", &ndgame.Types.DMENU_Types_TimerItem },
+        { Give_Player_Weapon, "DynMenu", &ndgame.Types.DMENU_Types_DynMenu },
+        { Player_Weapon_Upgrades, "WeaponUpgradesMenu", &ndgame.Types.DMENU_Types_WeaponUpgradesMenu },
+        { Jackson, "StringItem", &ndgame.Types.DMENU_Types_StringItem },
+        { PROLOGUE, "StringItem", &ndgame.Types.DMENU_Types_StringItem },
+        { main_menu___, "TaskItemSubmenu", &ndgame.Types.DMENU_Types_TaskItemSubmenu },
+        { home___, "TaskItemSubmenu", &ndgame.Types.DMENU_Types_TaskItemSubmenu },
+        { efg_guitar_flashback___, "SubnodeTaskItemSubmenu", &ndgame.Types.DMENU_Types_SubnodeTaskItemSubmenu },
+        { mil_street_start_alley___, "SubnodeTaskItemSubmenu", &ndgame.Types.DMENU_Types_SubnodeTaskItemSubmenu },
+        { ndi, "TaskItem", &ndgame.Types.DMENU_Types_TaskItem },
+        { mil_street_see_scan, "TaskItem", &ndgame.Types.DMENU_Types_TaskItem },
+        { Play_next_task, "CheckpointItem", &ndgame.Types.DMENU_Types_CheckpointItem },
+        { Re_play_last_selected_task_10, "TaskHistoryItem", &ndgame.Types.DMENU_Types_TaskHistoryItem },
     };
 
     static size_t amountFound = 0;
@@ -453,7 +452,6 @@ static char GuessItemTypeFromCommonName(DMENU_Type_t Type, const char * ItemName
     strncpy(dType, "unknown_type", 0x40);
     return 1;
 } 
-
 // Attempt to dump required addresses for dmenu support in the running title
 void DumpSupportTable()
 {
@@ -492,7 +490,7 @@ void DumpSupportTable()
     //#
     
     //## Make sure the menu base pointer pointers have been added
-    if (game->DevMenu == 0)
+    if (ndgame.DevMenu == 0)
     {
         echo("menu group addresses not yet added, dumbass");
         return;
@@ -502,12 +500,12 @@ void DumpSupportTable()
     //## MenuGroup
     //#
     dmenu_menu_group_t menuGroup;
-    load_menu_group(game->DevMenu, &menuGroup);
-    __rerr(menuGroup.root_menu == 0, "Provided menu group (0x%llX) has no menus.", game->DevMenu)
+    DMENU_LoadMenuGroup(ndgame.DevMenu, &menuGroup);
+    __rerr(menuGroup.root_menu == 0, "Provided menu group (0x%llX) has no menus.", ndgame.DevMenu)
     
     pCurrComponent = &components[currTypeCount++];
 
-    game->Types.DMENU_Types_MenuGroup = menuGroup.vptr;
+    ndgame.Types.DMENU_Types_MenuGroup = menuGroup.vptr;
     pCurrComponent->Type = menuGroup.vptr;
     strncpy((char *) pCurrComponent->dType, "MenuGroup", sizeof(pCurrComponent->dType));
     __rerr(read_string((const char *) menuGroup.name, pCurrComponent->ComponentName) == -1, "Failed to read menu group name before dumping menu entries, aborting.");
@@ -518,10 +516,10 @@ void DumpSupportTable()
     //## Menu
     //#
     dmenu_menu_t menu;
-    load_menu(menuGroup.root_menu, &menu);
+    DMENU_LoadMenu(menuGroup.root_menu, &menu);
     pCurrComponent = &components[currTypeCount++];
 
-    game->Types.DMENU_Types_Menu = menu.vPtr;
+    ndgame.Types.DMENU_Types_Menu = menu.vPtr;
     pCurrComponent->Type = menu.vPtr;
     strncpy((char *) pCurrComponent->dType, "Menu", sizeof(pCurrComponent->dType));
     __rerr(read_string((const char *) menu.pMenuName, pCurrComponent->ComponentName) == -1, "Failed to read root menu name before dumping menu entries, aborting.");
@@ -546,7 +544,7 @@ void DumpSupportTable()
     history[++depth] =     (dmenu_menu_t *) read_ulong((unsigned long *) &((dmenu_item_t *) pItem)->NextItem);
     pCurrComponent->Type = (DMENU_Type_t)   read_ulong((unsigned long *) pItem);
 
-    game->Types.DMENU_Types_ItemSubmenu = pCurrComponent->Type;
+    ndgame.Types.DMENU_Types_ItemSubmenu = pCurrComponent->Type;
 
     strncpy((char *) pCurrComponent->dType, "ItemSubmenu", sizeof(pCurrComponent->dType));
     
@@ -562,17 +560,17 @@ void DumpSupportTable()
     //#
 #if VERBOSITY > 0
     echo("Scanner loop START");
-#endif
     int progTrack = 0;
+#endif
     while(pItem != null)
     {
         //## Read item vPtr/type, skipping it and it's parent menu if it's invalid
         type = (DMENU_Type_t) read_ulong(pItem);
-        __errg(type == (void *) -1, _contScannerLoop, "Item @ 0x%llX; Either failed to read item's vptr, or the item was invalid (check errno). Skipping item and it's menu", pItem);
+        __errg(type == (void *) -1,  _contScannerLoop, "Item @ 0x%llX; Either failed to read item's vptr, or the item was invalid (check errno). Skipping item and it's menu", pItem);
         __errg(type == (void *)  0, _contScannerLoop, "Item @ 0x%llX; Item vPtr/type was null. Skipping item and it's menu", pItem);
-        progTrack++;
-
+        
         #if VERBOSITY > 0
+        progTrack++;
         if (progTrack && progTrack % 500 == 0) {
             echo("%d/%d types found after %d items...", currTypeCount, DMENU_ComponentTypeCount, progTrack);
         }
@@ -634,7 +632,7 @@ void DumpSupportTable()
         if (nextIsMenu)
         {
             bzero(&menu, sizeof(menu));
-            load_menu(pItem, &menu);
+            DMENU_LoadMenu(pItem, &menu);
 
             if (newItem && pCurrComponent != nullptr)
             {
@@ -653,7 +651,7 @@ void DumpSupportTable()
         }
         else {
             bzero(&item, sizeof(item));
-            load_item(pItem, &item);
+            DMENU_LoadItem(pItem, &item);
 
             if (newItem && pCurrComponent != nullptr)
             {
